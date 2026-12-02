@@ -19,3 +19,7 @@ overrides:
   '@tailwindcss/typography>postcss-selector-parser': '6.1.5'
   'minimatch@>=9 <11.0.1': '^11.0.3'
   'glob@>=9 <14.0.2': '^14.0.3'
+  '@nimiplatform/sdk': file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-sdk-0.24.0-rc.19.tgz
+  '@nimiplatform/kit': file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-kit-0.24.0-rc.31.tgz
+  '@nimiplatform/app-tools': file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-app-tools-0.16.0-rc.36.tgz
+  '@nimiplatform/kit-protected-local-darwin-arm64': file:../../../nimi/.nimi/local/pc-wave-tarballs/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.31.tgz

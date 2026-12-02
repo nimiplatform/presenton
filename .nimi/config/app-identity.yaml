@@ -3,6 +3,6 @@ display_name: Presenton
 version: 0.9.12-beta.1
 npm_package_name: presenton
 cargo_package_name: presenton-shell
-tauri_identifier: ai.nimi.apps.io.github.nimiplatform.presenton
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.presenton
 package_author: Presenton contributors
 identity_role: scaffold-generated-authoring-input

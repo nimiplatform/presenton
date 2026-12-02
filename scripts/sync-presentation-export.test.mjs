@@ -51,20 +51,20 @@ for (const variant of ["linux", "windows-npm-cli", "windows-cmd"]) {
   });
 }
 
-test("npm reads metacharacter cache paths literally from its environment", { skip: !process.env.npm_execpath }, () => {
+test("npm reads metacharacter cache paths literally from its environment", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "presenton-npm-env-"));
   try {
     for (const name of ["cache with spaces & symbols", "%TEMP% !name! (cache)"]) {
       const cache = path.join(root, name);
-      const result = execFileSync(process.execPath, [process.env.npm_execpath, "config", "get", "cache"], {
-        encoding: "utf8", env: { ...process.env, npm_config_cache: cache },
-      });
+      const options = { encoding: "utf8", env: { ...process.env, npm_config_cache: cache } };
+      const args = ["config", "get", "cache"];
+      const result = process.platform === "win32"
+        ? execFileSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", "npm", ...args], options)
+        : execFileSync("npm", args, options);
       assert.equal(result.trim(), cache);
-      if (process.platform === "win32") {
-        const fallback = execFileSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", "npm", "config", "get", "cache"], {
-          encoding: "utf8", env: { ...process.env, npm_config_cache: cache },
-        });
-        assert.equal(fallback.trim(), cache);
+      if (process.platform === "win32" && /^npm-cli\.c?js$/i.test(path.basename(process.env.npm_execpath || ""))) {
+        const direct = execFileSync(process.execPath, [process.env.npm_execpath, ...args], options);
+        assert.equal(direct.trim(), cache);
       }
     }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }

@@ -4,7 +4,7 @@ version: 0.9.12-beta.1
 profile: standalone
 npm_package_name: presenton
 cargo_package_name: presenton-shell
-tauri_identifier: ai.nimi.apps.io.github.nimiplatform.presenton
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.presenton
 package_author: Presenton contributors
 submission_role: developer-submitted-input
 capability_contract_refs:
