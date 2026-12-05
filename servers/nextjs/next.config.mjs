@@ -12,6 +12,8 @@ const nextConfig = {
   // Text repair, icon indexing and media Jobs outlive Next's 30-second proxy
   // default. Keep the supervised business stream connected with a finite budget.
   experimental: {
+    // Installed renderers must keep the signed application directory read-only.
+    isrFlushToDisk: !isElectronBuild,
     proxyTimeout: 600_000,
     agentUpgrade: "security",
   },

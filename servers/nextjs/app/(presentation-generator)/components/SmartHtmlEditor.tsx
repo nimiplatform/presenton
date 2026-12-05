@@ -537,7 +537,7 @@ export default function SmartHtmlEditor({
         className="smart-html-editor relative h-full w-full overflow-hidden bg-white"
         aria-label={title}
       />
-      <style jsx global>{`
+      <style>{`
         .smart-html-editor [contenteditable="true"] {
           cursor: text;
           user-select: text;

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSelector } from "react-redux";
@@ -10,14 +9,7 @@ import Wrapper from "@/components/Wrapper";
 
 export default function GenerateHeader() {
   const config = useSelector((state: RootState) => state.userConfig.llm_config);
-  const [stars, setStars] = useState<number | null>(null);
   const providers = [LLM_PROVIDERS[config.LLM || "nimi"], config.DISABLE_IMAGE_GENERATION ? undefined : IMAGE_PROVIDERS[config.IMAGE_PROVIDER || ""]].filter((provider) => Boolean(provider?.icon));
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/github-stars", { signal: controller.signal }).then((response) => response.ok ? response.json() : null).then((data) => { if (typeof data?.stars === "number") setStars(data.stars); }).catch(() => {});
-    return () => controller.abort();
-  }, []);
 
   return (
     <header className="h-[66px] bg-white">
@@ -28,10 +20,6 @@ export default function GenerateHeader() {
             <span className="flex items-center" aria-hidden="true">{providers.map((provider, index) => <span key={`${provider!.value}-${index}`} className={`flex h-6 w-6 items-center justify-center overflow-hidden rounded-[3px] border border-[#EDEEEF] bg-white ${index ? "-ml-px rotate-[7deg]" : "-rotate-[6deg]"}`}><Image src={provider!.icon!} alt="" width={16} height={16} className="object-contain" /></span>)}</span>
             <span>AI models</span>
           </Link>
-          <span className="h-5 w-px bg-[#EDEEEF]" aria-hidden="true" />
-          <a href="https://github.com/presenton/presenton" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full p-1.5 hover:bg-[#F8F8FA] focus-visible:ring-2 focus-visible:ring-[#7A5AF8]" aria-label="Star Presenton on GitHub"><Image src="/dashboard-header/github.svg" alt="" width={18} height={18} /><span className="hidden sm:inline">Star</span>{stars !== null && <><span aria-hidden="true">·</span><span className="text-xs">{Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(stars)}</span></>}</a>
-          <span className="h-5 w-px bg-[#EDEEEF]" aria-hidden="true" />
-          <a href="https://discord.com/invite/9ZsKKxudNE" target="_blank" rel="noreferrer" aria-label="Join Presenton on Discord" className="rounded-full p-1.5 hover:bg-[#F8F8FA] focus-visible:ring-2 focus-visible:ring-[#7A5AF8]"><Image src="/dashboard-header/discord.svg" alt="" width={18} height={18} /></a>
         </div>
       </Wrapper>
     </header>

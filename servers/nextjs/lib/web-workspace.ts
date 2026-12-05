@@ -467,15 +467,6 @@ export function installInPageWorkspaceBridge(
   };
 }
 
-export async function connectWebWorkspace(scope: NimiAppScope) {
-  const transport = await createWorkspaceTransport(scope);
-  const uninstall = installInPageWorkspaceBridge(transport, scope.signal, location.origin);
-  return () => {
-    uninstall();
-    transport.dispose();
-  };
-}
-
 /** The main Android frame downloads through its captured connection, never a mutable global fetch. */
 export function readWorkspaceExport(transport: Awaited<ReturnType<typeof createWorkspaceTransport>>, path: string): Promise<Response> {
   const url = new URL(path, location.origin);

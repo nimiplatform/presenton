@@ -1,4 +1,5 @@
 "use client";
+import { useWebWorkspace } from "@/lib/web-workspace-context";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
@@ -152,6 +153,7 @@ const OutlinePage: React.FC = () => {
   );
 
   const documentPaths = useMemo(() => getDocumentPaths(files), [files]);
+  const disconnected = useWebWorkspace()?.ready === false;
   const outlineControlsBusy =
     loadedPresentationId !== presentation_id || isRegeneratingOutline || streamState.isLoading || streamState.isStreaming;
   const outlineError = loadError || streamState.error;
@@ -444,7 +446,7 @@ const OutlinePage: React.FC = () => {
               <div className="motion-enter">
                 <OutlinePromptBar
                   config={draftConfig}
-                  disabled={outlineControlsBusy}
+                  disabled={outlineControlsBusy || disconnected}
                   isBusy={outlineControlsBusy}
                   regenerateDisabled={isRegenerateDisabled}
                   onConfigChange={handleConfigChange}
@@ -461,7 +463,7 @@ const OutlinePage: React.FC = () => {
                     <p className="mt-2">Your prompt and settings are kept. Nothing is generated automatically when you reopen this failed draft.</p>
                     <div className="mt-4 flex gap-4">
                       <a href="/settings" className="underline">Open AI model settings</a>
-                      {streamState.error && <button type="button" disabled={outlineControlsBusy} onClick={handleRegenerateOutline} className="font-semibold underline">Try again</button>}
+                      {streamState.error && <button type="button" disabled={outlineControlsBusy || disconnected} onClick={handleRegenerateOutline} className="font-semibold underline">Try again</button>}
                     </div>
                   </div>
                 )}
@@ -523,7 +525,7 @@ const OutlinePage: React.FC = () => {
           <div className="pointer-events-none fixed bottom-6 left-5 right-5 z-50 flex justify-center sm:left-10 sm:right-10 lg:left-0 lg:right-[369px]">
             <div className="pointer-events-auto">
               <GenerateButton
-                ready={isOutlineReady}
+                ready={isOutlineReady && !disconnected}
                 loadingState={loadingState}
                 streamState={streamState}
                 selectedTemplateId={selectedTemplateId}

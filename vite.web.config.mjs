@@ -43,7 +43,8 @@ function copyPresentonPublicAssets(publicDir, vendorTargetPrefix) {
 export default defineConfig(({ command, mode }) => {
   const release = mode === 'release' || process.env.NIMI_WEB_RELEASE === '1';
   const serve = command === 'serve';
-  if (!release) {
+  const localWeb = process.env.NIMI_WEB_LOCAL_DEV === '1';
+  if (!release && !localWeb) {
     try {
       process.loadEnvFile(path.join(repoRoot, '.env.web.local'));
     } catch (error) {
@@ -51,7 +52,7 @@ export default defineConfig(({ command, mode }) => {
     }
   }
   const manifest = parseYaml(readFileSync(path.join(repoRoot, 'nimi.app.yaml'), 'utf8'));
-  if (!release && !process.env.NIMI_DEV_REALM && !manifest.local_development?.web?.origin) {
+  if (!release && !localWeb && !process.env.NIMI_DEV_REALM && !manifest.local_development?.web?.origin) {
     process.env.NIMI_DEV_REALM = 'local';
   }
   const env = process.env;
@@ -59,7 +60,7 @@ export default defineConfig(({ command, mode }) => {
   const vendorPrefix = release ? `/_releases/${webVersion}` : '';
   const vendorTargetPrefix = release ? `_releases/${webVersion}` : '';
 
-  const base = nimiWebViteConfig({ root: repoRoot, env, serve, release });
+  const base = nimiWebViteConfig({ root: repoRoot, env, serve, release, credentialMode: 'same-origin-cookie' });
   const rawWebConfig = JSON.parse(base.define.__NIMI_APP_WEB_CONFIG__);
 
   return {
@@ -81,7 +82,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       ...base.define,
       'process.env.NEXT_PUBLIC_NIMI_WEB_CONFIG': JSON.stringify(JSON.stringify(rawWebConfig)),
-      'process.env.NEXT_PUBLIC_NIMI_MOBILE_CONFIG': JSON.stringify(release ? '' : JSON.stringify(readMobileAccess())),
+      'process.env.NEXT_PUBLIC_NIMI_MOBILE_CONFIG': JSON.stringify(release || localWeb ? '' : JSON.stringify(readMobileAccess())),
       'process.env.NEXT_PUBLIC_PRESENTON_VENDOR_PREFIX': JSON.stringify(vendorPrefix),
       'process.env.NEXT_PUBLIC_PRESENTON_ELECTRON_PLATFORM': JSON.stringify(''),
       'process.env.PRESENTATION_GENERATION_MODE': JSON.stringify(env.PRESENTATION_GENERATION_MODE || 'both'),

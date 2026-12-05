@@ -150,7 +150,7 @@ export const OverlayLoader = ({
         </svg>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .overlay-loader-dots {
           width: 50px;
           aspect-ratio: 1;

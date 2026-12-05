@@ -1,7 +1,7 @@
 {
   "name": "presenton",
   "author": "Presenton contributors",
-  "version": "0.9.12-beta.1",
+  "version": "0.9.12-beta.2",
   "license": "Apache-2.0",
   "presentationExportVersion": "v1.0.51",
   "type": "module",
@@ -31,7 +31,7 @@
     "setup:backend": "node scripts/nimi-uv.mjs sync --project servers/fastapi --python 3.11 --group dev",
     "setup:export": "pnpm sync:presentation-export && node electron/scripts/prepare-export-chromium.cjs",
     "dev:web": "nimi-app dev --platform web",
-    "dev:web-renderer": "node scripts/nimi-web-renderer.mjs",
+    "dev:web-renderer": "vite --config vite.web.config.mjs",
     "build:web": "vite build --config vite.web.config.mjs",
     "build:web:release": "vite build --config vite.web.config.mjs --mode release",
     "build:android:local": "node scripts/build-android-local.mjs",
@@ -44,8 +44,8 @@
     "@capacitor/browser": "8.0.5",
     "@capacitor/core": "8.6.0",
     "@llamaindex/liteparse": "^1.5.2",
-    "@nimiplatform/kit": "^0.24.0-rc.31",
-    "@nimiplatform/sdk": "^0.24.0-rc.19",
+    "@nimiplatform/kit": "^0.24.0-rc.32",
+    "@nimiplatform/sdk": "^0.24.0-rc.20",
     "sharp": "^0.35.5"
   },
   "packageManager": "pnpm@10.34.7",
@@ -53,7 +53,7 @@
   "devDependencies": {
     "@capacitor/cli": "8.6.0",
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.36",
+    "@nimiplatform/app-tools": "^0.16.0-rc.37",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@puppeteer/browsers": "^3.0.3",
     "@types/node": "^24.19.2",

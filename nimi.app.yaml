@@ -1,7 +1,7 @@
 app_id: io.github.nimiplatform.presenton
 public_slug: presenton
 display_name: Presenton
-version: 0.9.12-beta.1
+version: 0.9.12-beta.2
 profile: standalone
 manifest_role: submitted-input
 app_access:
@@ -56,86 +56,118 @@ metadata:
   homepage_url: https://github.com/nimiplatform/presenton
   support_url: https://github.com/nimiplatform/presenton/issues
   storefront:
-    category: design-diagrams
+    schema_version: 2
     default_locale: en
+    primary_genre: creative-studio
+    secondary_genres: []
+    tag_ids:
+    - creativity
+    - editing
+    - text
+    brand:
+      accent_color: '#754FF5'
+      surface_tone: vivid
     locales:
       en:
-        tags:
-          - Presentations
-          - Slide Editor
-          - Templates
-          - AI Artwork & Charts
-          - PDF & PPTX Export
+        display_name: Presenton
+        tagline: Shape a brief into an editable slide deck.
+        summary: Create slides from a short brief or a document, refine their text and layouts, and export PowerPoint or
+          PDF from your PC workspace.
+        introduction_file: NIMI_APP.md
         highlights:
-          - title: Topic & Document to Outline
-            description: Start from a brief or source documents, review and reorder the slide-by-slide outline, then generate slides with your chosen template.
-          - title: Templates & Visual Slide Editor
-            description: Choose built-in or cloned custom templates and refine text, charts, tables, icons, and generated images directly on the slide canvas.
-          - title: Nimi-Managed Local & Cloud AI
-            description: Configure text, image generation, and embedding models in Nimi Settings across on-device or cloud routes without separate API keys.
-          - title: Local Workspace & PDF/PPTX Export
-            description: Drafts, templates, and assets stay in your PC workspace, with direct export to shareable PDF and editable PowerPoint files.
+        - id: smart-slides
+          title: Start with a brief
+          description: Ask Smart mode for a first draft, then edit the generated slide directly on the canvas.
+          showcase_id: smart-editor
+        - id: outline-review
+          title: Review the outline
+          description: Organize a template-guided presentation before generating its slides.
+          showcase_id: outline-review
+        - id: portable-decks
+          title: Take your work with you
+          description: Save a PDF or an editable PowerPoint, including changes made in the connected browser.
+          showcase_id: deck-export
       zh:
         display_name: Presenton
-        summary: 用 Nimi AI 与 Presenton 模板及幻灯片编辑器创建、审阅大纲、精细编辑并导出 PDF 与 PPTX 演示文稿。
-        introduction: NIMI_APP.zh.md
-        tags:
-          - 演示文稿
-          - 幻灯片编辑
-          - 内置模板
-          - AI 配图与图表
-          - PDF / PPTX 导出
+        tagline: 从一段想法开始，做出可编辑的演示文稿。
+        summary: 输入主题或导入文档，逐页修改文字与版式，从电脑工作区导出 PowerPoint 或 PDF。
+        introduction_file: NIMI_APP.zh.md
         highlights:
-          - title: 主题与文档直出大纲
-            description: 输入主题或上传参考文档，先审阅、重排并修改逐页大纲，再按所选模板生成完整幻灯片。
-          - title: 丰富模板与自由精修
-            description: 内置多风格版式模板并支持克隆或自建模板，可在画布中直接编辑文案、图表、表格、图标与配图。
-          - title: Nimi 统一托管本地与云端模型
-            description: 在 Nimi 设置中统一配置写作编辑、配图生成与检索模型，灵活切换本机或云端路线，无需单独管理密钥。
-          - title: 本地工作区与 PDF / PPTX 导出
-            description: 草稿、模板与素材均保存在主 PC 的独立工作区中，完成后可直接导出可分享的 PDF 或可编辑 PPTX 文件。
-    media:
-      cover:
-        path: assets/storefront/cover-en.webp
-        locales:
-          zh: assets/storefront/cover-zh.webp
-      gallery:
-        - id: slide-editor
-          kind: image
-          path: assets/storefront/editor-artwork-en.webp
-          locales:
-            zh: assets/storefront/editor-artwork-zh.webp
-          caption:
-            en: "Interactive slide editor with AI-generated artwork, structured layout cards, filmstrip navigation, and slide editing tools"
-            zh: 交互式幻灯片编辑器：支持 AI 生成配图、结构化卡片版式、左侧缩略图切换与右侧完整编辑工具栏
-        - id: charts-export
-          kind: image
-          path: assets/storefront/charts-export-en.webp
-          locales:
-            zh: assets/storefront/charts-export-zh.webp
-          caption:
-            en: "Live data charts paired with direct one-click export to shareable PDF and editable PowerPoint (PPTX)"
-            zh: 内置数据图表与一键导出入口，可将完成的演示文稿导出为 PDF 或可编辑 PowerPoint（PPTX）
+        - id: smart-slides
+          title: 先写想法，再编辑幻灯片
+          description: 用 Smart 模式生成初稿，然后直接在画布上修改内容。
+          showcase_id: smart-editor
         - id: outline-review
-          kind: image
-          path: assets/storefront/outline-en.webp
-          locales:
-            zh: assets/storefront/outline-zh.webp
-          caption:
-            en: "Review, reorder, and refine the AI-generated slide outline with the built-in Outline AI assistant before generating slides"
-            zh: 逐页审阅、拖拽重排并借助右侧 AI 大纲助手润色结构，确认后再生成最终幻灯片
-        - id: templates
-          kind: image
-          path: assets/storefront/templates.webp
-          caption:
-            en: "Built-in template gallery with multi-layout themes plus cloning and custom template creation"
-            zh: 内置多风格模板库，提供丰富版式组合，并支持克隆内置模板或创建自定义模板
-        - id: dashboard
-          kind: image
-          path: assets/storefront/dashboard.webp
-          caption:
-            en: "Local PC presentation library for managing saved decks, starting from AI briefs, or creating blank slides"
-            zh: 本机 PC 演示文稿工作区：集中管理已保存草稿，随时从 AI 简介或空白画布新建演示文稿
+          title: 先梳理大纲
+          description: 按模板制作时，可以先整理每页要讲的内容，再生成幻灯片。
+          showcase_id: outline-review
+        - id: portable-decks
+          title: 导出修改后的成稿
+          description: 将文稿保存为 PDF 或可编辑的 PowerPoint，保留在浏览器中完成的修改。
+          showcase_id: deck-export
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule-wide.webp
+        alt:
+          en: Presenton beside a stack of reef observation slides.
+          zh: Presenton 品牌字样旁叠放着珊瑚礁观测幻灯片。
+      hero_banner:
+        default: assets/storefront/hero-en.webp
+        locales:
+          zh: assets/storefront/hero-zh.webp
+        focal_point:
+          x: 0.64
+          y: 0.5
+        alt:
+          en: Turn a brief into slides, beside a sample deck on reef telemetry.
+          zh: 把想法做成演示文稿，右侧展示珊瑚礁观测示例。
+      showcase:
+      - id: smart-editor
+        kind: poster
+        target_carrier: hosted-web
+        is_fictional_sample: true
+        default: assets/storefront/smart-seed-swap-web.png
+        title:
+          en: Edit a generated slide
+          zh: 编辑生成的幻灯片
+        caption:
+          en: A fictional library seed swap, generated in Smart mode and edited in the connected browser.
+          zh: 在浏览器中用 Smart 模式生成虚构的图书馆种子交换活动通知，再修改集合地点。
+        alt:
+          en: Presenton Web editor showing the Saturday Seed Swap slide, its reading-room location and seed-packet list.
+          zh: Presenton 网页编辑器展示周六种子交换活动幻灯片、阅览室地点与需要带的种子。
+      - id: outline-review
+        kind: poster
+        target_carrier: desktop
+        is_fictional_sample: true
+        default: assets/storefront/outline-en.webp
+        title:
+          en: Review the story slide by slide
+          zh: 逐页审阅大纲
+        caption:
+          en: Check the proposed sections before building a template-based deck.
+          zh: 先检查每页的大纲，再制作模板演示文稿。
+        alt:
+          en: Outline editor with a sequence of slide summaries and the outline assistant.
+          zh: 大纲编辑器按顺序显示每页内容，右侧为大纲助手。
+        locales:
+          zh: assets/storefront/outline-zh.webp
+      - id: deck-export
+        kind: poster
+        target_carrier: desktop
+        is_fictional_sample: true
+        default: assets/storefront/charts-export-en.webp
+        title:
+          en: Export your presentation
+          zh: 导出演示文稿
+        caption:
+          en: Save the finished chart deck as a PDF or an editable PowerPoint file.
+          zh: 将含图表的成稿保存为 PDF 或可编辑的 PowerPoint 文件。
+        alt:
+          en: Presentation editor with a sample chart and the PDF and PPTX export controls.
+          zh: 演示文稿编辑器展示示例图表和 PDF、PPTX 导出选项。
+        locales:
+          zh: assets/storefront/charts-export-zh.webp
 safety_profile:
   intended_audience: general
   content_descriptors:

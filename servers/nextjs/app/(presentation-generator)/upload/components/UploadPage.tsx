@@ -1,3 +1,6 @@
+"use client";
+
+import { useWebWorkspace, webLanguage } from '@/lib/web-workspace-context';
 /**
  * UploadPage Component
  * 
@@ -9,7 +12,6 @@
  * @component
  */
 
-"use client";
 import { isGPTImage25Provider } from "@/utils/providerConstants";
 import React, { useEffect, useState } from "react";
 import { readMobileDraft, writeMobileDraft } from '@/lib/mobile-workspace-client';
@@ -154,6 +156,21 @@ const UploadPage = ({
   communityEnabled,
   presentationGenerationMode,
 }: UploadPageProps) => {
+  const webWorkspace = useWebWorkspace();
+  const disconnected = webWorkspace?.ready === false;
+  const scope = webWorkspace?.scope;
+  const [writingState, setWritingState] = useState<string>('loading');
+  useEffect(() => {
+    if (!scope) return;
+    let current = true;
+    setWritingState('loading');
+    void scope.client.aiConfig.get().then(snapshot => {
+      if (current) setWritingState(snapshot.effectiveSelections.find(row => row.capabilityContract === 'text.generate')?.state ?? 'missing');
+    }).catch(() => { if (current && !scope.signal.aborted) setWritingState('unavailable'); });
+    return () => { current = false; };
+  }, [scope]);
+  const needsWritingModel = !!webWorkspace && writingState !== 'ready';
+  const zh = webLanguage() === 'zh';
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useDispatch();
@@ -415,7 +432,7 @@ const UploadPage = ({
    * Handles the presentation generation process
    */
   const handleGeneratePresentation = async () => {
-    if (!validateConfiguration()) return;
+    if (disconnected || needsWritingModel || !validateConfiguration()) return;
     const snapshot = getUploadSnapshotProps();
     trackEvent(MixpanelEvent.Upload_Generation_Started, snapshot);
     if (generationMode === "smart") {
@@ -655,6 +672,10 @@ const UploadPage = ({
           />
         </div>
 
+        {needsWritingModel && !disconnected && writingState !== 'loading' && <p role="status" className="mb-3 rounded-lg border p-3 text-sm">
+          {writingState === 'missing' ? (zh ? '尚未配置写作模型。' : 'Choose a writing model to generate slides.'):
+            (zh ? '当前写作模型尚未就绪。' : 'The selected writing model is not ready.')} <a className="underline" href="/settings">{zh ? '模型设置' : 'AI model settings'}</a>
+        </p>}
         <div data-generate-guide="prompt" className="motion-enter motion-delay-2">
         <PromptInput
           value={config.prompt}
@@ -675,7 +696,7 @@ const UploadPage = ({
               files={files}
               onFilesChange={setFiles}
               onSubmit={handleGeneratePresentation}
-              disabled={loadingState.isLoading}
+              disabled={disconnected || needsWritingModel || loadingState.isLoading}
             />
           }
         />

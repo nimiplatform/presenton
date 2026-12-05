@@ -52,15 +52,15 @@ export const ProgressBar = ({ duration, onComplete }: ProgressBarProps) => {
             </div>
             <div className="w-full bg-white/40 rounded-full h-2 overflow-hidden">
                 <div
-                    className="h-full bg-gradient-to-r from-[#9034EA] via-[#5146E5] to-[#9034EA] rounded-full animate-gradient transition-all duration-300 ease-out"
+                    className="h-full bg-gradient-to-r from-[#9034EA] via-[#5146E5] to-[#9034EA] rounded-full presenton-progress-gradient transition-all duration-300 ease-out"
                     style={{
                         width: `${progress}%`,
                         backgroundSize: '200% 100%',
                     }}
                 />
             </div>
-            <style jsx>{`
-                @keyframes gradient {
+            <style>{`
+                @keyframes presenton-progress-sweep {
                     0% {
                         background-position: 0% 50%;
                     }
@@ -71,8 +71,8 @@ export const ProgressBar = ({ duration, onComplete }: ProgressBarProps) => {
                         background-position: 0% 50%;
                     }
                 }
-                .animate-gradient {
-                    animation: gradient 2s linear infinite;
+                .presenton-progress-gradient {
+                    animation: presenton-progress-sweep 2s linear infinite;
                 }
             `}</style>
         </div>

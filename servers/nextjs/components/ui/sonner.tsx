@@ -69,7 +69,7 @@ const Toaster = ({ icons, ...props }: ToasterProps) => {
 
   return (
     <>
-      <style jsx global>{`
+      <style>{`
         /* Near Sonner default width on desktop; nearly full width on narrow screens */
         [data-sonner-toaster] {
           --width: min(100dvw - 1.5rem, 22.5rem) !important;

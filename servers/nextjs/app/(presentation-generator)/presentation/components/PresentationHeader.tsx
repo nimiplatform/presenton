@@ -1,4 +1,5 @@
 "use client";
+import { useWebWorkspace } from "@/lib/web-workspace-context";
 import { Button } from "@/components/ui/button";
 import {
   Play,
@@ -109,6 +110,7 @@ const PresentationHeader = ({
   const [open, setOpen] = useState(false);
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const router = useRouter();
+  const disconnected = useWebWorkspace()?.ready === false;
   const [isExporting, setIsExporting] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
@@ -671,7 +673,7 @@ const PresentationHeader = ({
                 <button
                   type="button"
                   aria-label="Regenerate presentation"
-                  disabled={!canRegenerate}
+                  disabled={disconnected || !canRegenerate}
                   onClick={() => setIsRegenerateConfirmOpen(true)}
                   className="flex h-9 w-8 items-center justify-center text-[#101323] enabled:hover:text-[#5141e5] disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -763,7 +765,7 @@ const PresentationHeader = ({
                   background:
                     "linear-gradient(270deg, #D5CAFC 2.4%, #E3D2EB 27.88%, #F4DCD3 69.23%, #FDE4C2 100%)",
                 }}
-                disabled={isExporting || isStreaming === true}
+                disabled={disconnected || isExporting || isStreaming === true}
               >
                 {isExporting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -812,7 +814,7 @@ const PresentationHeader = ({
               type="button"
               variant="ghost"
               onClick={handleReGenerate}
-              disabled={!canRegenerate}
+              disabled={disconnected || !canRegenerate}
               className="h-auto flex-1 rounded-none rounded-br-2xl border-l border-gray-100 px-4 py-3.5 text-sm font-medium text-red-500 hover:bg-red-50 hover:text-red-600"
             >
               Regenerate

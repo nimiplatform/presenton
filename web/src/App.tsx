@@ -1,5 +1,7 @@
 import React, { Suspense, useEffect } from 'react';
 import Link from 'next/link';
+import { AppModelConfigSurface } from '@nimiplatform/kit/features/model-config';
+import { useWebWorkspace, webLanguage } from '@/lib/web-workspace-context';
 import { Loader2 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Providers } from '@/app/providers';
@@ -39,22 +41,20 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 }
 
 function WebSettingsView() {
-  return (
-    <main className="mx-auto max-w-2xl space-y-5 p-8">
-      <h1 className="text-3xl font-semibold">Settings on your PC</h1>
-      <p>
-        This browser uses the presentation workspace running in Presenton on your PC.
-        Model choices, stock-image and search connections, and Community sign-in belong to that workspace.
-      </p>
-      <p>
-        Open <strong>Presenton on your PC → Settings</strong> to change them.
-        Your existing service credentials stay on the PC.
-      </p>
-      <Link className="inline-block rounded border px-4 py-2" href="/dashboard">
-        Back to presentations
-      </Link>
-    </main>
-  );
+  const workspace = useWebWorkspace();
+  const language = webLanguage();
+  const zh = language === 'zh';
+  if (!workspace) return <main className="mx-auto max-w-2xl space-y-4 p-6">
+    <h1 className="text-2xl font-semibold">{zh ? '电脑上的设置' : 'Settings on your PC'}</h1>
+    <p>{zh ? '打开电脑上的 Presenton 设置，管理模型、图库、搜索服务和 Community 账号。' : 'Open Presenton settings on your PC to manage models, stock images, search services and your Community account.'}</p>
+    <Link className="underline" href="/dashboard">{zh ? '返回演示文稿' : 'Back to presentations'}</Link>
+  </main>;
+  return <main className="mx-auto w-full max-w-3xl space-y-5 px-5 py-7">
+    <Link className="text-sm underline" href="/dashboard">{zh ? '返回演示文稿' : 'Back to presentations'}</Link>
+    <h1 className="text-3xl font-semibold">{zh ? '模型设置' : 'AI models'}</h1>
+    <p>{zh ? '默认配置用于电脑工作区的写作、配图和检索。图库、搜索服务和 Community 账号可在电脑的 Presenton 设置中管理。' : 'Your PC uses the default configuration for writing, artwork and search. Manage stock-image services and your Community account in Presenton on your PC.'}</p>
+    {workspace?.scope && <AppModelConfigSurface appId="io.github.nimiplatform.presenton" scope={workspace.scope} language={language} capabilityContracts={['text.generate', 'image.generate', 'text.embed']}/>}
+  </main>;
 }
 
 function UploadRoute() {

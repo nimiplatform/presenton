@@ -1,4 +1,5 @@
 "use client";
+import { useWebWorkspace } from "@/lib/web-workspace-context";
 
 import {
   ArrowUp,
@@ -544,7 +545,9 @@ const Chat = ({
     useState<Record<string, "original" | "modified">>({});
   const [applyingEditPreviewMessageId, setApplyingEditPreviewMessageId] =
     useState<string | null>(null);
-  const chatInputDisabled = inputDisabled || isSending || isHistoryLoading;
+  const disconnected = useWebWorkspace()?.ready === false;
+  const draftDisabled = inputDisabled || isSending || isHistoryLoading;
+  const chatInputDisabled = draftDisabled || disconnected;
   const [expandedActivityByMessage, setExpandedActivityByMessage] = useState<
     Record<string, boolean>
   >({});
@@ -2664,7 +2667,7 @@ const Chat = ({
               rows={3}
               wrap="soft"
               value={input}
-              disabled={chatInputDisabled}
+              disabled={draftDisabled}
               onChange={handleInputChange}
               onPaste={handlePaste}
               onDragEnterCapture={handleDragOver}
@@ -3246,7 +3249,7 @@ const Chat = ({
           rows={3}
           wrap="soft"
           value={input}
-          disabled={chatInputDisabled}
+          disabled={draftDisabled}
           onChange={handleInputChange}
           onPaste={handlePaste}
           onDragEnterCapture={handleDragOver}

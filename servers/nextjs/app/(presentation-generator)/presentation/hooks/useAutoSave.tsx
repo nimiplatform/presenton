@@ -1,4 +1,5 @@
 'use client'
+import { useWebWorkspace } from "@/lib/web-workspace-context";
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/store/store';
@@ -39,8 +40,9 @@ export const useAutoSave = ({
     const isSavingRef = useRef(false);
     const [isSaving, setIsSaving] = useState<boolean>(false);
 
+    const disconnected = useWebWorkspace()?.ready === false;
     const autoSavePaused =
-        !enabled || isStreaming || isLoading || isLayoutLoading;
+        disconnected || !enabled || isStreaming || isLoading || isLayoutLoading;
 
     useEffect(() => {
         latestDataRef.current = presentationData;

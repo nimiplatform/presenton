@@ -43,6 +43,7 @@ dist-electron
 dist-electron-package
 dist-web-package/
 dist/nimi-app/
+dist/nimi-storefront/
 !/.agents/
 !/.agents/**
 
