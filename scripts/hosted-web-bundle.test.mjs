@@ -3,43 +3,82 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { parse as parseYaml } from 'yaml';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 
-test('hosted Web release bundle satisfies static asset layout, CSP, and deep-link routing without a dev proxy', async () => {
+function hasLocalNimiOverrides() {
+  const workspaceYaml = path.join(repoRoot, 'pnpm-workspace.yaml');
+  if (!fs.existsSync(workspaceYaml)) return false;
+  const parsed = parseYaml(fs.readFileSync(workspaceYaml, 'utf8'));
+  const overrides = parsed?.overrides ?? {};
+  return Object.entries(overrides).some(
+    ([name, spec]) => name.startsWith('@nimiplatform/') && typeof spec === 'string' && spec.startsWith('file:'),
+  );
+}
+
+test('hosted Web bundle satisfies static asset layout, CSP, zero /runtime leaks, and deep-link routing without a dev proxy', async () => {
   const archiveDir = path.join(repoRoot, '.nimi', 'local');
   fs.mkdirSync(archiveDir, { recursive: true });
   const archivePath = path.join(archiveDir, 'test-nimi-web-0.9.12.zip');
   fs.rmSync(archivePath, { force: true });
 
   const viteCli = path.join(repoRoot, 'node_modules', 'vite', 'bin', 'vite.js');
-  execFileSync(process.execPath, [viteCli, 'build', '--config', 'vite.web.config.mjs', '--mode', 'release'], {
-    cwd: repoRoot,
-    env: { ...process.env, NIMI_WEB_VERSION: '0.9.12', NIMI_WEB_ARCHIVE: archivePath },
-    stdio: 'pipe',
-  });
+  const localOverrides = hasLocalNimiOverrides();
+
+  if (localOverrides) {
+    // R1 app-tools must fail closed on release builds when local .tgz overrides exist.
+    const releaseAttempt = spawnSync(
+      process.execPath,
+      [viteCli, 'build', '--config', 'vite.web.config.mjs', '--mode', 'release'],
+      {
+        cwd: repoRoot,
+        env: { ...process.env, NIMI_WEB_VERSION: '0.9.12', NIMI_WEB_ARCHIVE: archivePath },
+        encoding: 'utf8',
+      },
+    );
+    assert.notEqual(releaseAttempt.status, 0, 'Expected release build to reject local .tgz Nimi overrides');
+    assert.match(
+      `${releaseAttempt.stdout}\n${releaseAttempt.stderr}`,
+      /Production release preflight requires published Nimi dependencies/,
+    );
+
+    execFileSync(process.execPath, [viteCli, 'build', '--config', 'vite.web.config.mjs'], {
+      cwd: repoRoot,
+      env: { ...process.env, NIMI_WEB_VERSION: '0.9.12' },
+      stdio: 'pipe',
+    });
+  } else {
+    execFileSync(process.execPath, [viteCli, 'build', '--config', 'vite.web.config.mjs', '--mode', 'release'], {
+      cwd: repoRoot,
+      env: { ...process.env, NIMI_WEB_VERSION: '0.9.12', NIMI_WEB_ARCHIVE: archivePath },
+      stdio: 'pipe',
+    });
+  }
 
   try {
-    assert.ok(fs.existsSync(archivePath), 'Expected hosted Web release ZIP to be created');
     const distDir = path.join(repoRoot, 'dist-web');
     const manifest = parseYaml(fs.readFileSync(path.join(repoRoot, 'nimi.app.yaml'), 'utf8'));
-    const bundleMeta = JSON.parse(fs.readFileSync(path.join(distDir, 'nimi-web-bundle.json'), 'utf8'));
-    assert.deepEqual(bundleMeta, {
-      format: 'nimi.web-bundle/v1',
-      app_id: manifest.app_id,
-      slug: manifest.public_slug,
-      version: '0.9.12',
-      client_id: 'io.github.nimiplatform.presenton.web',
-      origin: 'https://presenton.nimi.xyz',
-      redirect_uri: 'https://presenton.nimi.xyz/',
-      official_web_url: 'https://nimi.ai',
-      realm_environment_id: 'production',
-      entry: 'index.html',
-      app_access: manifest.app_access,
-      capability_contract_refs: manifest.capability_contract_refs,
-    });
+    if (!localOverrides) {
+      assert.ok(fs.existsSync(archivePath), 'Expected hosted Web release ZIP to be created');
+      const bundleMeta = JSON.parse(fs.readFileSync(path.join(distDir, 'nimi-web-bundle.json'), 'utf8'));
+      assert.equal(bundleMeta.format, 'nimi.web-bundle/v1');
+      assert.equal(bundleMeta.app_id, manifest.app_id);
+      assert.equal(bundleMeta.slug, manifest.public_slug);
+      assert.equal(bundleMeta.version, '0.9.12');
+      assert.equal(bundleMeta.client_id, 'io.github.nimiplatform.presenton.web');
+      assert.equal(bundleMeta.origin, 'https://presenton.nimi.xyz');
+      assert.equal(bundleMeta.redirect_uri, 'https://presenton.nimi.xyz/');
+      assert.equal(bundleMeta.official_web_url, 'https://nimi.ai');
+      assert.equal(bundleMeta.realm_environment_id, 'production');
+      assert.equal(bundleMeta.entry, 'index.html');
+      assert.deepEqual(bundleMeta.carriers, manifest.carriers);
+      assert.deepEqual(bundleMeta.app_access, manifest.app_access);
+      assert.equal(bundleMeta.shell_bootstrap?.appId, manifest.app_id);
+      assert.equal(bundleMeta.shell_bootstrap?.remoteAccess?.mode, 'pc-app-tunnel');
+      assert.ok(Array.isArray(bundleMeta.shell_bootstrap?.aiSlots) && bundleMeta.shell_bootstrap.aiSlots.length === 3);
+    }
 
     const walkFiles = (dir, rel = '') => {
       const out = [];
@@ -52,8 +91,14 @@ test('hosted Web release bundle satisfies static asset layout, CSP, and deep-lin
     };
     for (const relPath of walkFiles(distDir)) {
       assert.doesNotMatch(relPath, /^(?:api|\.well-known)(?:\/|$)/i);
-      if (relPath.startsWith('_releases/') || /\.(?:[cm]?js|css|wasm)$/iu.test(relPath)) {
+      if (!localOverrides && (relPath.startsWith('_releases/') || /\.(?:[cm]?js|css|wasm)$/iu.test(relPath))) {
         assert.ok(relPath.startsWith('_releases/0.9.12/'), `Executable asset outside versioned release dir: ${relPath}`);
+      }
+      if (/\.(?:[cm]?js)$/iu.test(relPath)) {
+        const content = fs.readFileSync(path.join(distDir, relPath), 'utf8');
+        assert.doesNotMatch(content, /\bNimiShellCustomElement\b/u, `Leaked NimiShellCustomElement in ${relPath}`);
+        assert.doesNotMatch(content, /\bcustomElements\.define\s*\(\s*['"`]nimi-shell['"`]/u, `Leaked nimi-shell registration in ${relPath}`);
+        assert.doesNotMatch(content, /@nimiplatform\/app-shell\/runtime(?:-loaded)?\b/u, `Leaked app-shell/runtime in ${relPath}`);
       }
     }
 
@@ -90,11 +135,13 @@ test('hosted Web release bundle satisfies static asset layout, CSP, and deep-lin
       const servedHtml = await rootRes.text();
       const scriptSrc = servedHtml.match(/<script[^>]+src="([^"]+)"/)[1];
       const cssHref = servedHtml.match(/<link[^>]+href="([^"]+)"/)[1];
-      assert.match(scriptSrc, /^\/_releases\/0\.9\.12\/assets\//);
-      assert.match(cssHref, /^\/_releases\/0\.9\.12\/assets\//);
-      assert.equal((await fetch(base + scriptSrc)).status, 200);
-      assert.equal((await fetch(base + cssHref)).status, 200);
-      assert.equal((await fetch(`${base}/_releases/0.9.12/vendor/chart-4.5.1.umd.min.js`)).status, 200);
+      const assetPrefixPattern = localOverrides ? /^\.?\/_releases\/0\.9\.12\/assets\// : /^\/_releases\/0\.9\.12\/assets\//;
+      assert.match(scriptSrc, assetPrefixPattern);
+      assert.match(cssHref, assetPrefixPattern);
+      assert.equal((await fetch(new URL(scriptSrc, base))).status, 200);
+      assert.equal((await fetch(new URL(cssHref, base))).status, 200);
+      const chartPath = localOverrides ? '/vendor/chart-4.5.1.umd.min.js' : '/_releases/0.9.12/vendor/chart-4.5.1.umd.min.js';
+      assert.equal((await fetch(`${base}${chartPath}`)).status, 200);
       assert.equal((await fetch(`${base}/vendor/fonts/sans_serif/manrope/Manrope[wght].ttf`)).status, 200);
       for (const deep of ['/dashboard', '/templates', '/presentation?id=demo-id', '/outline']) {
         const deepRes = await fetch(base + deep, { headers: { Accept: 'text/html' } });

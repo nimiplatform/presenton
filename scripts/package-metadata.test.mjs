@@ -28,15 +28,11 @@ async function readJson(relativePath) {
 
 test("Nimi App identity and package version stay aligned", async () => {
   const rootPackage = await readJson("package.json");
-  const documents = await Promise.all([
-    "nimi.app.yaml",
-    ".nimi/config/app-identity.yaml",
-    ".nimi/admission/submission.yaml",
-  ].map(async (file) => parseYaml(await readFile(path.join(repoRoot, file), "utf8"))));
-  for (const document of documents) {
-    assert.equal(document.version, rootPackage.version);
-    assert.equal(document.app_id, documents[0].app_id);
-  }
+  const manifest = parseYaml(await readFile(path.join(repoRoot, "nimi.app.yaml"), "utf8"));
+  assert.equal(manifest.schema_version, 2);
+  assert.equal(manifest.app_id, "io.github.nimiplatform.presenton");
+  assert.equal(manifest.version, undefined, "package.json is the sole version source in schema_version 2");
+  assert.match(rootPackage.version, /^\d+\.\d+\.\d+/);
   assert.equal(rootPackage.main, "dist-electron/main.js");
   assert.equal(rootPackage.private, true);
   assert.match(rootPackage.presentationExportVersion, /^v\d+\.\d+\.\d+$/);

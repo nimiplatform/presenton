@@ -1,57 +1,170 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
-import { PresentonWebWorkspace, assertWorkspacePath } from '../electron/nimi/web-workspace.ts';
+import { readFileSync } from 'node:fs';
+import { createServer, request as httpRequest } from 'node:http';
+import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import {
-  fetchFromWorkspace,
-  installInPageWorkspaceBridge,
+  PRESENTON_MANIFEST_TUNNEL_ROUTES,
+  assertWorkspacePath,
+  createTunnelWorkspaceForwarder,
+  mapTunnelPathToUpstream,
+} from '../electron/nimi/web-workspace.ts';
+import { readMobileTunnelRoutes } from './mobile-config.mjs';
+import {
+  installTunnelPathBridge,
   isBusinessWorkspacePath,
+  mapUpstreamPathToTunnel,
   parseSseFrames,
   resolveWorkspaceRoute,
 } from '../servers/nextjs/lib/web-workspace.ts';
 
-test('Web workspace admits business routes and rejects arbitrary network, Runtime and provider access',()=>{
-  for(const value of ['/api/v1/ppt/presentation/all','/api/v1/ppt/generation/stream?id=one','/api/v1/ppt/fonts/upload','/api/export-presentation/file?name=deck.pptx','/app_data/images/example.png'])assert.equal(assertWorkspacePath(value),value);
-  for(const value of ['http://localhost/api/v1/ppt/presentation/all','//localhost/api/v1/ppt/presentation/all','/api/runtime-access/session','/api/v1/ppt/openai/models','/api/v1/admin/api-keys','/app_data/%2e%2e%2fsecret','/api/v1/ppt/\\secret'])assert.throws(()=>assertWorkspacePath(value));
+const repoRoot = path.resolve(import.meta.dirname, '..');
+
+test('manifest remote_access.routes matches PRESENTON_MANIFEST_TUNNEL_ROUTES and mobile tunnel routes 1:1', () => {
+  const manifest = parseYaml(readFileSync(path.join(repoRoot, 'nimi.app.yaml'), 'utf8'));
+  assert.equal(manifest.remote_access?.mode, 'pc-app-tunnel');
+  assert.deepEqual(manifest.remote_access?.routes, PRESENTON_MANIFEST_TUNNEL_ROUTES);
+  assert.deepEqual(readMobileTunnelRoutes(), PRESENTON_MANIFEST_TUNNEL_ROUTES);
 });
 
-test('PC transfer preserves binary chunks, scopes objects to the real consumer and rejects duplicate active requests',async()=>{
-  const source=Buffer.alloc(1024*1024+123);for(let i=0;i<source.length;i++)source[i]=i%251;
-  let requests=0,received;
-  const server=createServer(async(req,res)=>{
-    requests++;assert.equal(req.headers['x-presenton-host'],'private-pc-key');
-    const pieces=[];for await(const piece of req)pieces.push(piece);received=Buffer.concat(pieces);
-    if(req.url==='/api/user-config'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({IMAGE_PROVIDER:'nimi',PEXELS_API_KEY:'test-private-key',SEARXNG_BASE_URL:'https://private.example/?token=test-secret',FUTURE_SECRET:'test-secret'}));return;}
-    res.setHeader('Content-Type','application/octet-stream');res.setHeader('Set-Cookie','never-copy=this');res.end(source);
+test('Web workspace admits business routes and rejects arbitrary network, Runtime and provider access', () => {
+  for (const value of [
+    '/api/ppt/presentation/all',
+    '/api/ppt/presentation/create/blank',
+    '/api/ppt/generation/stream?id=one',
+    '/api/ppt/fonts/upload',
+    '/api/update-svg?url=%2Fstatic%2Ficons%2Fdemo.svg',
+    '/api/export-presentation/file?name=deck.pptx',
+    '/app_data/images/example.png',
+  ]) {
+    assert.equal(assertWorkspacePath(value), value);
+  }
+  for (const value of [
+    'http://localhost/api/ppt/presentation/all',
+    '//localhost/api/ppt/presentation/all',
+    '/api/runtime-access/session',
+    '/api/ppt/openai/models',
+    '/api/ppt/images/test',
+    '/api/v1/admin/api-keys',
+    '/app_data/%2e%2e%2fsecret',
+    '/api/ppt/\\secret',
+  ]) {
+    assert.throws(() => assertWorkspacePath(value));
+  }
+  assert.equal(mapTunnelPathToUpstream('/api/ppt/presentation/all?limit=5'), '/api/v1/ppt/presentation/all?limit=5');
+  assert.equal(mapUpstreamPathToTunnel('/api/v1/ppt/presentation/all?limit=5'), '/api/ppt/presentation/all?limit=5');
+});
+
+test('PC tunnel forwarder enforces allowlist, injects host key, filters settings, and blocks browser CSRF headers', async () => {
+  const source = Buffer.alloc(256 * 1024 + 123);
+  for (let i = 0; i < source.length; i++) source[i] = i % 251;
+  let requests = 0;
+  let lastUrl = '';
+  let received = Buffer.alloc(0);
+
+  const backend = createServer(async (req, res) => {
+    requests++;
+    lastUrl = req.url ?? '';
+    assert.equal(req.headers['x-presenton-host'], 'private-pc-key');
+    const pieces = [];
+    for await (const piece of req) pieces.push(piece);
+    received = Buffer.concat(pieces);
+    if (req.url === '/api/user-config') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({
+        IMAGE_PROVIDER: 'nimi',
+        PEXELS_API_KEY: 'test-private-key',
+        SEARXNG_BASE_URL: 'https://private.example/?token=test-secret',
+        FUTURE_SECRET: 'test-secret',
+      }));
+      return;
+    }
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Set-Cookie', 'never-copy=this');
+    res.end(source);
   });
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const services={integration:{registerProvider:async()=>({targetRef:'test'}),pollProvider:()=>new Promise(()=>{}),unregisterProvider:async()=>({})}};
-  const workspace=new PresentonWebWorkspace(services,()=>({ready:true,key:'private-pc-key',origin:`http://127.0.0.1:${server.address().port}`}));
-  try{
-    const id=randomUUID();
-    for(let offset=0;offset<source.length;offset+=65536)await workspace.dispatch('consumer-one','workspace.upload',{id,size:source.length,offset,data:source.subarray(offset,offset+65536).toString('base64')});
-    await assert.rejects(workspace.dispatch('consumer-two','workspace.request',{id,path:'/api/v1/ppt/files/upload',method:'POST'}));
-    await workspace.dispatch('consumer-one','workspace.request',{id,path:'/api/v1/ppt/files/upload',method:'POST',contentType:'application/octet-stream'});
-    await assert.rejects(workspace.dispatch('consumer-one','workspace.request',{id,path:'/api/v1/ppt/files/upload',method:'POST'}));
-    await assert.rejects(workspace.dispatch('consumer-two','workspace.response',{id}));
-    const pieces=[];
-    for(;;){const chunk=await workspace.dispatch('consumer-one','workspace.response',{id});if(chunk.pending){await new Promise(resolve=>setTimeout(resolve,5));continue;}
-      assert.equal(chunk.status,200);assert.equal(chunk.headers['set-cookie'],undefined);assert.ok(chunk.data.length<256*1024);pieces.push(Buffer.from(chunk.data,'base64'));if(chunk.done)break;}
-    assert.deepEqual(Buffer.concat(pieces),source);assert.deepEqual(received,source);assert.equal(requests,1);
-    await assert.rejects(workspace.dispatch('consumer-one','workspace.response',{id}));
-    const settingsId=randomUUID();await workspace.dispatch('consumer-one','workspace.request',{id:settingsId,path:'/api/user-config',method:'GET'});
-    const settingsParts=[];
-    for(;;){const chunk=await workspace.dispatch('consumer-one','workspace.response',{id:settingsId});if(chunk.pending){await new Promise(resolve=>setTimeout(resolve,5));continue;}settingsParts.push(Buffer.from(chunk.data,'base64'));if(chunk.done)break;}
-    assert.deepEqual(JSON.parse(Buffer.concat(settingsParts).toString()),{IMAGE_PROVIDER:'nimi'});
-    const blockedId=randomUUID();await workspace.dispatch('consumer-one','workspace.request',{id:blockedId,path:'/api/user-config',method:'POST'});
-    assert.equal((await workspace.dispatch('consumer-one','workspace.response',{id:blockedId})).status,403);assert.equal(requests,2);
-    const imageTestId=randomUUID();await workspace.dispatch('consumer-one','workspace.request',{id:imageTestId,path:'/api/v1/ppt/images/test',method:'POST'});
-    assert.equal((await workspace.dispatch('consumer-one','workspace.response',{id:imageTestId})).status,403);assert.equal(requests,2);
-  }finally{workspace.stop();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+  await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve));
+
+  const forwarder = await createTunnelWorkspaceForwarder({
+    getBackend: () => ({ ready: true, key: 'private-pc-key', origin: `http://127.0.0.1:${backend.address().port}` }),
+  });
+
+  const sendLoopback = (pathname, { method = 'GET', headers = {}, body } = {}) =>
+    new Promise((resolve, reject) => {
+      const req = httpRequest(new URL(pathname, forwarder.baseUrl), { method, headers }, (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+      });
+      req.once('error', reject);
+      if (body) req.write(body);
+      req.end();
+    });
+
+  try {
+    const uploadRes = await sendLoopback('/api/ppt/files/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: source,
+    });
+    assert.equal(uploadRes.status, 200);
+    assert.equal(lastUrl, '/api/v1/ppt/files/upload');
+    assert.equal(uploadRes.headers['set-cookie'], undefined);
+    assert.deepEqual(uploadRes.body, source);
+    assert.deepEqual(received, source);
+    assert.equal(requests, 1);
+
+    const settingsRes = await sendLoopback('/api/user-config');
+    assert.equal(settingsRes.status, 200);
+    assert.deepEqual(JSON.parse(settingsRes.body.toString('utf8')), { IMAGE_PROVIDER: 'nimi' });
+    assert.equal(requests, 2);
+
+    const blockedWrite = await sendLoopback('/api/user-config', { method: 'POST', body: '{}' });
+    assert.equal(blockedWrite.status, 403);
+    assert.equal(requests, 2);
+
+    const updateSvgPostBlocked = await sendLoopback('/api/update-svg', { method: 'POST', body: '{}' });
+    assert.equal(updateSvgPostBlocked.status, 403);
+    assert.equal(requests, 2);
+
+    const updateSvgGet = await sendLoopback('/api/update-svg?url=%2Fstatic%2Ficons%2Fdemo.svg');
+    assert.equal(updateSvgGet.status, 200);
+    assert.equal(lastUrl, '/api/update-svg?url=%2Fstatic%2Ficons%2Fdemo.svg');
+    assert.equal(requests, 3);
+
+    const createBlankRes = await sendLoopback('/api/ppt/presentation/create/blank', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(createBlankRes.status, 200);
+    assert.equal(lastUrl, '/api/v1/ppt/presentation/create/blank');
+    assert.equal(requests, 4);
+
+    const blockedImageTest = await sendLoopback('/api/ppt/images/test', { method: 'POST' });
+    assert.equal(blockedImageTest.status, 403);
+    assert.equal(requests, 4);
+
+    const blockedCsrf = await sendLoopback('/api/user-config', {
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(blockedCsrf.status, 403);
+    assert.equal(requests, 4);
+
+    const blockedSecFetch = await sendLoopback('/api/user-config', {
+      headers: { 'Sec-Fetch-Site': 'cross-site' },
+    });
+    assert.equal(blockedSecFetch.status, 403);
+    assert.equal(requests, 4);
+  } finally {
+    await forwarder.close();
+    backend.closeAllConnections();
+    await new Promise((resolve) => backend.close(resolve));
+  }
 });
 
-test('in-page Web workspace bridge routes business fetch and SSE without intercepting coordination or static bundle assets', async () => {
+test('in-page tunnel path bridge rewrites /api/v1 business routes without intercepting coordination or static bundle assets', async () => {
   assert.equal(isBusinessWorkspacePath('/api/v1/ppt/presentation/all'), true);
   assert.equal(isBusinessWorkspacePath('/app_data/images/slide.png'), true);
   assert.equal(isBusinessWorkspacePath('/static/icons/bold/star-bold.svg'), true);
@@ -59,7 +172,7 @@ test('in-page Web workspace bridge routes business fetch and SSE without interce
   assert.equal(isBusinessWorkspacePath('/api/auth/runtime-clients/callback'), false);
   assert.equal(isBusinessWorkspacePath('/_releases/0.9.12/assets/index.js'), false);
 
-  assert.equal(resolveWorkspaceRoute('/api/v1/ppt/presentation/all?limit=10', 'https://presenton.nimi.xyz'), '/api/v1/ppt/presentation/all?limit=10');
+  assert.equal(resolveWorkspaceRoute('/api/v1/ppt/presentation/all?limit=10', 'https://presenton.nimi.xyz'), '/api/ppt/presentation/all?limit=10');
   assert.equal(resolveWorkspaceRoute('http://127.0.0.1:41234/app_data/images/slide.png', 'https://presenton.nimi.xyz'), '/app_data/images/slide.png');
   assert.equal(resolveWorkspaceRoute('/api/runtime-access/session', 'https://presenton.nimi.xyz'), null);
   assert.equal(resolveWorkspaceRoute('https://evil.example/app_data/images/slide.png', 'https://presenton.nimi.xyz'), null);
@@ -80,23 +193,6 @@ test('in-page Web workspace bridge routes business fetch and SSE without interce
   ]);
 
   const seen = [];
-  const transport = {
-    dispose() {},
-    handleRequest(input, port) {
-      seen.push(input);
-      if (input.path.startsWith('/api/v1/ppt/outlines/stream/')) {
-        const bytes = new TextEncoder().encode('event: response\ndata: {"type":"complete"}\n\n');
-        port.postMessage({ status: 200, headers: { 'content-type': 'text/event-stream' }, done: true, bytes: bytes.buffer }, [bytes.buffer]);
-        port.close();
-        return;
-      }
-      const bodyText = input.body ? Buffer.from(input.body).toString('utf8') : '';
-      const bytes = new TextEncoder().encode(JSON.stringify({ echoed: bodyText, path: input.path }));
-      port.postMessage({ status: 200, headers: { 'content-type': 'application/json' }, done: true, bytes: bytes.buffer }, [bytes.buffer]);
-      port.close();
-    },
-  };
-
   const originalFetch = globalThis.fetch;
   let passthroughCalls = 0;
   globalThis.fetch = async (url) => {
@@ -104,7 +200,11 @@ test('in-page Web workspace bridge routes business fetch and SSE without interce
     return new Response(JSON.stringify({ passthrough: String(url) }), { status: 200 });
   };
   const abort = new AbortController();
-  const uninstall = installInPageWorkspaceBridge(transport, abort.signal, 'https://presenton.nimi.xyz');
+  const uninstall = installTunnelPathBridge(abort.signal, 'https://presenton.nimi.xyz', async (input, init) => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    seen.push({ href, method: init?.method ?? 'GET' });
+    return new Response(JSON.stringify({ tunneled: href }), { status: 200 });
+  });
   try {
     const coord = await fetch('https://presenton.nimi.xyz/api/runtime-access/session');
     assert.equal(passthroughCalls, 1);
@@ -116,19 +216,10 @@ test('in-page Web workspace bridge routes business fetch and SSE without interce
       body: '{"title":"Updated"}',
     });
     assert.equal(passthroughCalls, 1);
-    assert.deepEqual(await biz.json(), { echoed: '{"title":"Updated"}', path: '/api/v1/ppt/presentation/update' });
-
-    const ssePayload = await new Promise((resolve, reject) => {
-      const es = new globalThis.EventSource('https://presenton.nimi.xyz/api/v1/ppt/outlines/stream/123');
-      es.addEventListener('response', (ev) => {
-        es.close();
-        resolve(JSON.parse(ev.data));
-      });
-      es.onerror = () => reject(new Error('unexpected SSE error'));
-    });
-    assert.deepEqual(ssePayload, { type: 'complete' });
-    assert.equal(seen.length, 2);
+    assert.deepEqual(await biz.json(), { tunneled: 'https://presenton.nimi.xyz/api/ppt/presentation/update' });
+    assert.deepEqual(seen, [{ href: 'https://presenton.nimi.xyz/api/ppt/presentation/update', method: 'PATCH' }]);
   } finally {
+    abort.abort();
     uninstall();
     globalThis.fetch = originalFetch;
   }
