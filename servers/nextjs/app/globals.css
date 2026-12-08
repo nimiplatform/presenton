@@ -1,8 +1,4 @@
 @import "tailwindcss";
-@import "@nimiplatform/kit/ui/styles.css";
-@import "@nimiplatform/kit/ui/themes/light.css";
-@import "@nimiplatform/kit/ui/themes/dark.css";
-@import "@nimiplatform/kit/ui/themes/nimi-accent.css";
 @config "../tailwind.config.ts";
 
 @font-face {

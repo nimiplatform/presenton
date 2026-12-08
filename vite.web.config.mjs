@@ -4,7 +4,7 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { parse as parseYaml } from 'yaml';
-import { nimiWebViteConfig } from '@nimiplatform/app-tools/web';
+import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
 import { readMobileAccess } from './scripts/mobile-config.mjs';
 
 const repoRoot = import.meta.dirname;
@@ -41,7 +41,7 @@ function copyPresentonPublicAssets(publicDir, vendorTargetPrefix) {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const release = mode === 'release' || process.env.NIMI_WEB_RELEASE === '1';
+  const release = mode === 'release' || mode === 'web-release' || process.env.NIMI_WEB_RELEASE === '1';
   const serve = command === 'serve';
   const localWeb = process.env.NIMI_WEB_LOCAL_DEV === '1';
   if (!release && !localWeb) {
@@ -52,20 +52,17 @@ export default defineConfig(({ command, mode }) => {
     }
   }
   const manifest = parseYaml(readFileSync(path.join(repoRoot, 'nimi.app.yaml'), 'utf8'));
+  const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   if (!release && !localWeb && !process.env.NIMI_DEV_REALM && !manifest.local_development?.web?.origin) {
     process.env.NIMI_DEV_REALM = 'local';
   }
   const env = process.env;
-  const webVersion = env.NIMI_WEB_VERSION ?? manifest.version;
+  const webVersion = env.NIMI_WEB_VERSION ?? pkg.version;
   const vendorPrefix = release ? `/_releases/${webVersion}` : '';
   const vendorTargetPrefix = release ? `_releases/${webVersion}` : '';
 
-  const base = nimiWebViteConfig({ root: repoRoot, env, serve, release, credentialMode: 'same-origin-cookie' });
-  const rawWebConfig = JSON.parse(base.define.__NIMI_APP_WEB_CONFIG__);
-
   return {
     root: webRoot,
-    base: base.base ?? '/',
     publicDir: serve ? path.join(nextRoot, 'public') : false,
     css: {
       postcss: path.join(nextRoot, 'postcss.config.mjs'),
@@ -76,13 +73,20 @@ export default defineConfig(({ command, mode }) => {
         { find: /^next\/link$/, replacement: path.join(webRoot, 'src/shims/next-link.tsx') },
         { find: /^next\/image$/, replacement: path.join(webRoot, 'src/shims/next-image.tsx') },
         { find: /^next\/script$/, replacement: path.join(webRoot, 'src/shims/next-script.tsx') },
+        {
+          find: /^@\/components\/NimiSessionBoundary$/,
+          replacement: serve || mode === 'mobile'
+            ? path.join(nextRoot, 'components/RemoteNimiSessionBoundary.tsx')
+            : path.join(nextRoot, 'components/WebNimiSessionBoundary.tsx'),
+        },
         { find: /^@\//, replacement: `${nextRoot}/` },
       ],
     },
     define: {
-      ...base.define,
-      'process.env.NEXT_PUBLIC_NIMI_WEB_CONFIG': JSON.stringify(JSON.stringify(rawWebConfig)),
-      'process.env.NEXT_PUBLIC_NIMI_MOBILE_CONFIG': JSON.stringify(release || localWeb ? '' : JSON.stringify(readMobileAccess())),
+      'process.env.NEXT_PUBLIC_NIMI_WEB_CONFIG': JSON.stringify('pc-app-tunnel'),
+      'process.env.NEXT_PUBLIC_NIMI_MOBILE_CONFIG': JSON.stringify(
+        !release && !localWeb && (serve || mode === 'mobile') ? JSON.stringify(readMobileAccess()) : '',
+      ),
       'process.env.NEXT_PUBLIC_PRESENTON_VENDOR_PREFIX': JSON.stringify(vendorPrefix),
       'process.env.NEXT_PUBLIC_PRESENTON_ELECTRON_PLATFORM': JSON.stringify(''),
       'process.env.PRESENTATION_GENERATION_MODE': JSON.stringify(env.PRESENTATION_GENERATION_MODE || 'both'),
@@ -90,17 +94,21 @@ export default defineConfig(({ command, mode }) => {
       'process.env.NODE_ENV': JSON.stringify(serve ? 'development' : 'production'),
       'process.env': '{}',
     },
-    server: base.server,
     build: {
       outDir: path.join(repoRoot, 'dist-web'),
       emptyOutDir: true,
-      assetsDir: base.build?.assetsDir ?? `_releases/${webVersion}/assets`,
+      assetsDir: `_releases/${webVersion}/assets`,
       sourcemap: false,
     },
     plugins: [
+      nimiAppVitePlugin({
+        root: repoRoot,
+        env,
+        credentialMode: 'same-origin-cookie',
+        release,
+      }),
       react(),
       ...(!serve ? [copyPresentonPublicAssets(path.join(nextRoot, 'public'), vendorTargetPrefix)] : []),
-      ...(base.plugins ?? []),
     ],
   };
 });

@@ -1,6 +1,5 @@
 "use client";
-import { openDesktopIntent } from "@nimiplatform/kit/shell/renderer/bridge";
-import { createNimiClientId } from "@nimiplatform/sdk/types";
+import { getNimiShell } from "@nimiplatform/app-shell";
 
 import React, {
   useState,
@@ -279,7 +278,7 @@ function DashboardHeader() {
               aria-label="Manage Presenton in Nimi"
               title="Manage Presenton in Nimi"
               className="relative flex h-[42.24px] w-[42.24px] shrink-0 items-center justify-center rounded-full border-[1.32px] border-[#D9D6FE] bg-[#FAFAFF] transition-colors hover:bg-[#F3F0FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-2"
-              onClick={() => { void openDesktopIntent({ requestId: createNimiClientId('presenton-manage'), intent: { kind: 'open-apps', appId: 'io.github.nimiplatform.presenton', section: 'ai-models' } }); }}
+              onClick={() => { getNimiShell()?.openModelDrawer('main'); }}
             >
               <Image
                 src={dashboardHeaderAsset("update-arrow.svg")}

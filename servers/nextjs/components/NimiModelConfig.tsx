@@ -1,42 +1,56 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
-import { ModelConfigAIConfigSurface } from '@nimiplatform/kit/features/model-config';
-import { openDesktopIntent } from '@nimiplatform/kit/shell/renderer/bridge';
-import type { NimiAIConfigSnapshot } from '@nimiplatform/sdk/ai';
-import { createNimiClientId } from '@nimiplatform/sdk/types';
-import { getNimiClient } from '@/lib/nimi-client';
-const APP_ID = 'io.github.nimiplatform.presenton';
-const CAPABILITIES = ['text.generate', 'image.generate', 'text.embed'];
+import { getNimiShell } from '@nimiplatform/app-shell';
+import { Button } from '@/components/ui/button';
+import { webLanguage } from '@/lib/web-workspace-context';
 
 export default function NimiModelConfig() {
-  if (process.env.NEXT_PUBLIC_NIMI_WEB_CONFIG) return <section className="space-y-3"><h2 className="text-xl font-semibold">AI models on your PC</h2><p>Presenton runs presentation workflows on your PC using that workspace’s model choices. Open Presenton on the PC → Settings → AI models to configure writing, generated images, and document or icon search.</p></section>;
-  return <PCModelConfig/>;
-}
-function PCModelConfig() {
-  const [snapshot, setSnapshot] = useState<NimiAIConfigSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = useCallback(async () => {
-    setLoading(true); setError(null);
-    try { setSnapshot(await getNimiClient().aiConfig.get()); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
-  return <ModelConfigAIConfigSurface
-    context={{ owner: 'app-ai-config', appId: APP_ID }}
-    capabilityContracts={CAPABILITIES}
-    capabilities={snapshot?.config ? snapshot.config.capabilities : snapshot ? null : undefined}
-    revision={snapshot?.revision} effectiveSelections={snapshot?.effectiveSelections}
-    loading={loading && !snapshot} loadError={error} onRetry={() => void refresh()}
-    listOptions={(query) => getNimiClient().aiConfig.listOptions(query)}
-    onOverwrite={async (input) => {
-      const result = await getNimiClient().aiConfig.overwrite(input);
-      if (result.outcome === 'committed') await refresh();
-      return result;
-    }}
-    onOpenOwnerConfiguration={() => { void openDesktopIntent({ requestId: createNimiClientId('desktop-open'), intent: { kind: 'open-apps', appId: APP_ID, section: 'ai-models' } }); }}
-    copy={{ title: 'AI models', description: 'Choose models through Nimi. Text creates and edits slides; images supply generated artwork; embeddings search icons and document notes.',
-      capabilityLabel: (contract, fallback) => ({ 'text.generate': 'Writing and editing', 'image.generate': 'Generated images', 'text.embed': 'Icon and document search' }[contract] || fallback) }}
-  />;
+  const zh = webLanguage() === 'zh';
+  const openSlot = (slotId: 'main' | 'image' | 'embed') => {
+    getNimiShell()?.openModelDrawer(slotId);
+  };
+
+  return (
+    <section className="max-w-3xl space-y-5">
+      <div className="space-y-2">
+        <h2 className="text-xl font-semibold text-[#191919]">{zh ? 'AI 模型' : 'AI models'}</h2>
+        <p className="text-sm text-[#525252]">
+          {zh
+            ? '通过 Nimi 选择用于写作、配图和图标/文档检索的模型。'
+            : 'Choose models through Nimi. Writing creates and edits slides; images supply generated artwork; embeddings search icons and document notes.'}
+        </p>
+      </div>
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EDEEEF] bg-white p-4">
+          <div className="space-y-0.5">
+            <div className="font-medium text-[#191919]">{zh ? '写作与编辑' : 'Writing & Editing'}</div>
+            <div className="text-sm text-[#525252]">{zh ? '生成大纲、幻灯片初稿与内容改写' : 'Outlines, slide drafts, and iterative edits'}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <nimi-model-pill slot-id="main" />
+            <Button variant="outline" size="sm" onClick={() => openSlot('main')}>{zh ? '配置' : 'Configure'}</Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EDEEEF] bg-white p-4">
+          <div className="space-y-0.5">
+            <div className="font-medium text-[#191919]">{zh ? '生成图片' : 'Generated Images'}</div>
+            <div className="text-sm text-[#525252]">{zh ? '为幻灯片生成配图与插画' : 'Slide artwork and illustrations'}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <nimi-model-pill slot-id="image" />
+            <Button variant="outline" size="sm" onClick={() => openSlot('image')}>{zh ? '配置' : 'Configure'}</Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#EDEEEF] bg-white p-4">
+          <div className="space-y-0.5">
+            <div className="font-medium text-[#191919]">{zh ? '图标与文档检索' : 'Icon & Document Search'}</div>
+            <div className="text-sm text-[#525252]">{zh ? '为上传文档和图标库建立语义检索' : 'Embeddings for icons and uploaded documents'}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <nimi-model-pill slot-id="embed" />
+            <Button variant="outline" size="sm" onClick={() => openSlot('embed')}>{zh ? '配置' : 'Configure'}</Button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
