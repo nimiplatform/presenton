@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import type { NimiShellBootstrap } from '@nimiplatform/app-shell';
 import { Button } from '@/components/ui/button';
-import { getNimiClient } from '@/lib/nimi-client';
 
 function readDesktopShellBootstrap(): NimiShellBootstrap | undefined {
   if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
@@ -46,7 +45,10 @@ export default function NimiSessionBoundary({ children }: { children: ReactNode 
     }
 
     let timer: ReturnType<typeof setInterval> | undefined;
-    void import('@nimiplatform/app-shell/runtime').then(({ ensureNimiShellMounted, invokeShell }) => {
+    void Promise.all([
+      import('@nimiplatform/app-shell/runtime'),
+      import('@/lib/nimi-client'),
+    ]).then(([{ ensureNimiShellMounted, invokeShell }, { getNimiClient }]) => {
       if (!active) return;
       ensureNimiShellMounted(document);
       const refresh = async () => {
