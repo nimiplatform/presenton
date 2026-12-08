@@ -12,9 +12,27 @@ const DESKTOP_SHELL_BOOTSTRAP: NimiShellBootstrap = {
   accessMode: 'auth-required',
   carrier: 'native',
   aiSlots: [
-    { slotId: 'main', capabilityContract: 'text.generate', label: 'Writing & Editing', required: true },
-    { slotId: 'image', capabilityContract: 'image.generate', label: 'Generated Images', required: false },
-    { slotId: 'embed', capabilityContract: 'text.embed', label: 'Icon & Document Search', required: false },
+    {
+      slotId: 'main',
+      capabilityContract: 'text.generate',
+      label: 'Writing & Editing',
+      description: 'Generate presentation outlines, slide drafts, and iterative slide edits.',
+      required: true,
+    },
+    {
+      slotId: 'image',
+      capabilityContract: 'image.generate',
+      label: 'Generated Images',
+      description: 'Optional model for generating slide illustrations and artwork.',
+      required: false,
+    },
+    {
+      slotId: 'embed',
+      capabilityContract: 'text.embed',
+      label: 'Icon & Document Search',
+      description: 'Embedding model for searching slide icons and uploaded document notes.',
+      required: false,
+    },
   ],
 };
 
