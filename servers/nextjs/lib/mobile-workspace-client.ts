@@ -1,75 +1,77 @@
-import { installInPageWorkspaceBridge, type WorkspaceFetchRequest } from './web-workspace';
+import type { MobileIdentityWorkspace } from './mobile-identity-workspace';
 
-/** App-owned document channel. A document binds once and can never acquire another scope. */
-let connection: MessagePort | undefined;
-let ended = false;
-let drafts: Record<string, unknown> = {};
-const pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void }>();
-let selectedInput: { id: string; input: HTMLInputElement } | undefined;
-
-export function isMobileWorkspace() { return Boolean(connection); }
-export function readMobileDraft<T>(key: string): T | undefined { return drafts[key] as T | undefined; }
-export function writeMobileDraft(key: string, value: unknown) {
-  if (!connection || ended) return;
-  drafts[key] = value;
-  connection.postMessage({ type: 'draft', key, value });
+export interface MobileWorkspaceBinding {
+  readonly workspace: MobileIdentityWorkspace;
+  readonly signal: AbortSignal;
+  pickFiles(accept: string, multiple: boolean): void;
+  saveExport(path: string, name: string): Promise<void>;
+  isOwnedPickerInput(input: HTMLInputElement): boolean;
 }
+
+let activeBinding: MobileWorkspaceBinding | undefined;
+
+export function isMobileWorkspace(): boolean {
+  return Boolean(activeBinding && !activeBinding.signal.aborted);
+}
+
+export function readMobileDraft<T>(key: string): T | undefined {
+  if (!activeBinding || activeBinding.signal.aborted) return undefined;
+  return activeBinding.workspace.drafts[key] as T | undefined;
+}
+
+export function writeMobileDraft(key: string, value: unknown): void {
+  if (!activeBinding || activeBinding.signal.aborted) return;
+  if (!/^(upload|chat):/.test(key)) return;
+  activeBinding.workspace.drafts[key] = value;
+}
+
 export function saveMobilePresentation(path: string, name: string): Promise<void> {
-  if (!connection || ended) return Promise.reject(new Error('The PC connection ended. Reopen the original presentation.'));
-  const id = crypto.randomUUID();
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve: () => resolve(), reject });
-    connection!.postMessage({ type: 'save-export', id, path, name });
-  });
+  const binding = activeBinding;
+  if (!binding || binding.signal.aborted) {
+    return Promise.reject(new Error('The PC connection ended. Reopen the original presentation.'));
+  }
+  return binding.saveExport(path, name);
 }
-export function bindMobileWorkspace(port: MessagePort, initialDrafts: Record<string, unknown>, onEnd: () => void) {
-  if (connection || ended) throw new Error('This presentation document has already been connected.');
-  connection = port;
-  drafts = initialDrafts;
-  const bridgeAbort = new AbortController();
-  const stop = () => {
-    if (ended) return;
-    ended = true;
-    bridgeAbort.abort();
-    uninstallBridge();
-    for (const request of pending.values()) request.reject(new Error('The PC connection ended; no action was replayed.'));
-    pending.clear(); selectedInput = undefined; port.close(); onEnd();
-  };
-  port.onmessage = ({ data }) => {
-    if (data.ended) { stop(); return; }
-    if (data.type === 'selected-files') {
-      const selection = selectedInput;
-      if (!selection || selection.id !== data.id || !selection.input.isConnected) return;
-      const transfer = new DataTransfer();
-      for (const file of data.files) transfer.items.add(file);
-      selection.input.files = transfer.files;
-      selectedInput = undefined;
-      selection.input.dispatchEvent(new Event('change', { bubbles: true }));
-      return;
-    }
-    const request = pending.get(data.id);
-    if (request) { pending.delete(data.id); data.error ? request.reject(new Error(data.error)) : request.resolve(data.result); }
-  };
-  const uninstallBridge = installInPageWorkspaceBridge({
-    dispose() {},
-    handleRequest(request: WorkspaceFetchRequest, responsePort: MessagePort) {
-      if (ended) {
-        responsePort.postMessage({ error: 'The PC connection ended. Reopen the original task.' });
-        responsePort.close();
-        return;
-      }
-      port.postMessage({ type: 'fetch', request }, [responsePort, ...(request.body ? [request.body] : [])]);
-    },
-  }, bridgeAbort.signal, location.origin);
+
+/**
+ * Binds Presenton's mobile workspace helpers directly in the top-level document so
+ * tunneled fetch/EventSource requests share the same preload bridge as `<nimi-shell>`.
+ */
+export function bindMobileWorkspace(binding: MobileWorkspaceBinding): () => void {
+  activeBinding = binding;
+  let selectedInput: { id: string; input: HTMLInputElement } | undefined;
+
   const choose = (event: MouseEvent) => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
-    event.preventDefault(); event.stopImmediatePropagation();
-    if (ended) return;
-    const id = crypto.randomUUID(); selectedInput = { id, input };
-    port.postMessage({ type: 'pick-files', id, accept: input.accept, multiple: input.multiple });
+    if (binding.isOwnedPickerInput(input)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (binding.signal.aborted) return;
+    const id = crypto.randomUUID();
+    selectedInput = { id, input };
+    binding.workspace.request(id, binding.signal, (value) => {
+      const payload = value as { type?: string; id?: string; files?: File[] };
+      if (payload?.type !== 'selected-files') return;
+      const selection = selectedInput;
+      if (!selection || selection.id !== payload.id || !selection.input.isConnected) return;
+      const transfer = new DataTransfer();
+      for (const file of payload.files ?? []) transfer.items.add(file);
+      selection.input.files = transfer.files;
+      selectedInput = undefined;
+      selection.input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    if (!binding.workspace.files.length) {
+      binding.pickFiles(input.accept, input.multiple);
+    }
   };
+
   document.addEventListener('click', choose, true);
-  window.addEventListener('pagehide', stop, { once: true });
-  return () => { stop(); document.removeEventListener('click', choose, true); };
+  return () => {
+    document.removeEventListener('click', choose, true);
+    selectedInput = undefined;
+    if (activeBinding === binding) {
+      activeBinding = undefined;
+    }
+  };
 }

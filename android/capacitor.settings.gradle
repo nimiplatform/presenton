@@ -8,5 +8,5 @@ project(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/
 include ':capacitor-browser'
 project(':capacitor-browser').projectDir = new File('../node_modules/@capacitor/browser/android')
 
-include ':nimiplatform-kit'
-project(':nimiplatform-kit').projectDir = new File('../node_modules/@nimiplatform/kit/dist/auth/android')
+include ':nimiplatform-app-shell'
+project(':nimiplatform-app-shell').projectDir = new File('../node_modules/@nimiplatform/app-shell/android')
