@@ -60,6 +60,43 @@ export class PresentonBackend {
     }
   }
 
+  async stopAsync(): Promise<void> {
+    this.epoch++;
+    this.starting = false;
+    this.key = '';
+    this.state = { ready: false, message: 'Nimi access changed. Waiting for a new session.' };
+    rmSync(this.options.stateFile, { force: true });
+    for (const controller of this.pending.values()) controller.abort();
+    this.pending.clear();
+    const child = this.child;
+    this.child = undefined;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(forceTimer);
+        clearTimeout(giveUpTimer);
+        resolve();
+      };
+      child.once('exit', finish);
+      child.once('close', finish);
+      child.once('error', finish);
+      const forceTimer = setTimeout(() => {
+        if (!settled && child.exitCode === null && child.signalCode === null && child.pid) {
+          try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+      }, 1500);
+      const giveUpTimer = setTimeout(finish, 3000);
+      if (child.pid) {
+        try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM'); } catch { finish(); }
+      } else {
+        finish();
+      }
+    });
+  }
+
   async start(services: NimiElectronAppBusinessServices) {
     if (this.starting || this.state.ready) return;
     this.stop();
@@ -68,7 +105,7 @@ export class PresentonBackend {
     try {
       let workspace: any;
       try { workspace = (await services.storage.readJson('presenton/workspace.json')).value; }
-      catch (error: any) { if (error.reasonCode !== 'not-found') throw error; }
+      catch (error: any) { if (error.reasonCode !== 'not-found' && error.reasonCode !== 'APP_STORAGE_ENTRY_NOT_FOUND') throw error; }
       if (!workspace) {
         workspace = { id: randomUUID() };
         await services.storage.writeJson('presenton/workspace.json', workspace);
@@ -90,14 +127,21 @@ export class PresentonBackend {
       const args = this.options.production ? [String(port)] : ['nimi_worker.py', String(port)];
       const child = spawn(python, args, {
         cwd: backendRoot, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true,
-        env: { ...helperEnvironment(), PRESENTON_HOST_KEY: key, APP_DATA_DIRECTORY: dataDirectory,
-          TEMP_DIRECTORY: path.join(dataDirectory, 'tmp'), USER_CONFIG_PATH: path.join(dataDirectory, 'business-settings.json'),
-          CAN_CHANGE_KEYS: 'false', DISABLE_AUTH: 'true', LITEPARSE_NODE_BINARY: process.execPath, ELECTRON_RUN_AS_NODE: '1',
-          PRESENTON_ELECTRON: 'true', PUPPETEER_EXECUTABLE_PATH: exportExecutable,
-          // The renderer proxies /app_data and /static on its own origin.
-          // Keep stored asset references relative: its port changes on restart.
+        env: {
+          ...helperEnvironment(),
+          PRESENTON_HOST_KEY: key,
+          APP_DATA_DIRECTORY: dataDirectory,
+          TEMP_DIRECTORY: path.join(dataDirectory, 'tmp'),
+          USER_CONFIG_PATH: path.join(dataDirectory, 'business-settings.json'),
+          CAN_CHANGE_KEYS: 'false',
+          DISABLE_AUTH: 'true',
+          LITEPARSE_NODE_BINARY: process.execPath,
+          ELECTRON_RUN_AS_NODE: '1',
+          PRESENTON_ELECTRON: 'true',
+          PUPPETEER_EXECUTABLE_PATH: exportExecutable,
           NEXT_PUBLIC_URL: this.options.rendererOrigin,
-          PRESENTON_APP_ROOT: this.options.appRoot, EXPORT_PACKAGE_ROOT: path.join(this.options.appRoot, 'presentation-export'),
+          PRESENTON_APP_ROOT: this.options.appRoot,
+          EXPORT_PACKAGE_ROOT: path.join(this.options.appRoot, 'presentation-export'),
         },
       });
       this.child = child;

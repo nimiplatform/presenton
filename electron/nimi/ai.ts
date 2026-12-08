@@ -1,9 +1,9 @@
 import { createNimiLocalAppTextModel, collectNimiTextStream, type NimiGenerateTextRequest } from '@nimiplatform/sdk/ai';
 import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app';
-import { runRuntimeImageGenerate } from '@nimiplatform/kit/features/generation/runtime';
+import { observeNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime';
+import { ScenarioType } from '@nimiplatform/sdk/runtime/generated';
 import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
 
-const APP_ID = 'io.github.nimiplatform.presenton';
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
 function reviveOutput(item: any) {
@@ -36,9 +36,9 @@ async function imagePart(part: any, services: NimiElectronAppBusinessServices, s
     return { type: 'artifact-ref' as const, artifactId: uploaded.artifactId, mediaType: mimeType };
   }
   const parsed = new URL(url);
-  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error('Invalid presentation input image URL');
-  // The public SDK validates and admits remote image inputs. Local bytes are
-  // uploaded above; the worker never passes an arbitrary filesystem path.
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    throw new Error('Invalid presentation input image URL; remote images must use https://');
+  }
   return { type: 'file' as const, mediaType: part.mimeType || 'image/png', data: url };
 }
 
@@ -64,9 +64,15 @@ export async function consumePresentationAI(
         messages.push({ role: message.role, content });
       }
     }
-    const model = createNimiLocalAppTextModel(services.ai, { executionMode: 'sync' });
-    const input = { messages, tools: payload.tools, toolChoice: payload.toolChoice,
-      responseFormat: payload.responseFormat, parameters: payload.parameters, signal } as NimiGenerateTextRequest;
+    const model = createNimiLocalAppTextModel(services.ai, { slotId: 'main', executionMode: 'sync' });
+    const input = {
+      messages,
+      tools: payload.tools,
+      toolChoice: payload.toolChoice,
+      responseFormat: payload.responseFormat,
+      parameters: payload.parameters,
+      signal,
+    } as NimiGenerateTextRequest;
     const events = await model.streamText!(input);
     async function* observe() {
       for await (const event of events) {
@@ -77,24 +83,48 @@ export async function consumePresentationAI(
     }
     const result = await collectNimiTextStream(observe());
     signal.throwIfAborted();
-    return { text: result.text, toolCalls: result.toolCalls ?? [],
-      outputItems: (result.outputItems ?? []).map(serializeOutput), finishReason: result.finishReason };
+    return {
+      text: result.text,
+      toolCalls: result.toolCalls ?? [],
+      outputItems: (result.outputItems ?? []).map(serializeOutput),
+      finishReason: result.finishReason,
+    };
   }
   if (operation === 'embed') {
-    if (payload.purpose !== 'retrieval-document' && payload.purpose !== 'retrieval-query') throw new Error('Invalid embedding retrieval purpose');
-    const result = await services.ai.scenario.execute({ type: 'text-embed', inputs: payload.inputs, purpose: payload.purpose }, { signal });
-    if (result.output.type !== 'text-embed' || !result.output.spaceId) throw new Error('Nimi returned no valid embedding space');
+    if (payload.purpose !== 'retrieval-document' && payload.purpose !== 'retrieval-query') {
+      throw new Error('Invalid embedding retrieval purpose');
+    }
+    const result = await services.ai.scenario.execute(
+      { type: 'text-embed', inputs: payload.inputs, purpose: payload.purpose },
+      { selection: { slotId: 'embed' }, signal },
+    );
+    if (result.output.type !== 'text-embed' || !result.output.spaceId) {
+      throw new Error('Nimi returned no valid embedding space');
+    }
     return result.output;
   }
   if (operation === 'image') {
-    const result = await runRuntimeImageGenerate({
-      runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(services.ai) },
-      appId: APP_ID, prompt: payload.prompt, count: 1,
-      scenarioId: 'presentation-image', surfaceId: 'presenton', signal,
-    });
-    if (!result.ok) throw result.error;
+    const submitted = await services.ai.scenarioJobs.submit(
+      {
+        type: 'image-generate',
+        prompt: String(payload.prompt ?? ''),
+        negativePrompt: '',
+        size: '',
+        aspectRatio: '',
+        quality: '',
+        style: '',
+      },
+      { selection: { slotId: 'image' } },
+    );
     signal.throwIfAborted();
-    const artifact = result.output.firstArtifact;
+    const observed = await observeNimiRuntimeScenarioJob({
+      ai: createNimiLocalAppRuntimeScenarioJobClient(services.ai),
+      jobId: submitted.job.jobId,
+      scenarioType: ScenarioType.IMAGE_GENERATE,
+      signal,
+    });
+    signal.throwIfAborted();
+    const artifact = observed.artifacts[0];
     if (!artifact?.artifactId) throw new Error('Nimi image generation returned no owned artifact');
     const image = await services.ai.artifacts.read(artifact.artifactId);
     signal.throwIfAborted();
