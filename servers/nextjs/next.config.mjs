@@ -1,12 +1,25 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  parseAppManifestV2,
+  projectShellBootstrapFromManifest,
+} from "@nimiplatform/app-tools/vite";
 
 const nextjsRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(nextjsRoot, "../..");
+const desktopShellBootstrap = projectShellBootstrapFromManifest(
+  parseAppManifestV2(readFileSync(path.join(repoRoot, "nimi.app.yaml"), "utf8")),
+  { carrier: "native" },
+);
 const isElectronBuild = process.env.PRESENTON_ELECTRON_BUILD === "true";
 const isElectronRuntime = process.env.PRESENTON_ELECTRON === "true";
 
 const nextConfig = {
   reactStrictMode: false,
+  env: {
+    NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP: JSON.stringify(desktopShellBootstrap),
+  },
   distDir: process.env.PRESENTON_WEB === 'true' ? '.next-web' : process.env.NODE_ENV === "production" ? ".next-production" : ".next-build",
   output: "standalone",
   // Text repair, icon indexing and media Jobs outlive Next's 30-second proxy

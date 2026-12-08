@@ -5,36 +5,18 @@ import type { NimiShellBootstrap } from '@nimiplatform/app-shell';
 import { Button } from '@/components/ui/button';
 import { getNimiClient } from '@/lib/nimi-client';
 
-const DESKTOP_SHELL_BOOTSTRAP: NimiShellBootstrap = {
-  appId: 'io.github.nimiplatform.presenton',
-  displayName: 'Presenton',
-  surfaceTone: 'light',
-  accessMode: 'auth-required',
-  carrier: 'native',
-  aiSlots: [
-    {
-      slotId: 'main',
-      capabilityContract: 'text.generate',
-      label: 'Writing & Editing',
-      description: 'Generate presentation outlines, slide drafts, and iterative slide edits.',
-      required: true,
-    },
-    {
-      slotId: 'image',
-      capabilityContract: 'image.generate',
-      label: 'Generated Images',
-      description: 'Optional model for generating slide illustrations and artwork.',
-      required: false,
-    },
-    {
-      slotId: 'embed',
-      capabilityContract: 'text.embed',
-      label: 'Icon & Document Search',
-      description: 'Embedding model for searching slide icons and uploaded document notes.',
-      required: false,
-    },
-  ],
-};
+function readDesktopShellBootstrap(): NimiShellBootstrap | undefined {
+  if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
+    return __NIMI_APP_SHELL_BOOTSTRAP__;
+  }
+  const raw = process.env.NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP;
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as NimiShellBootstrap;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Native Electron desktop session boundary.
@@ -54,11 +36,12 @@ export default function NimiSessionBoundary({ children }: { children: ReactNode 
     let active = true;
     let pending = false;
 
-    if (!document.getElementById('nimi-shell-bootstrap')) {
+    const bootstrap = readDesktopShellBootstrap();
+    if (!document.getElementById('nimi-shell-bootstrap') && bootstrap) {
       const script = document.createElement('script');
       script.id = 'nimi-shell-bootstrap';
       script.type = 'application/json';
-      script.textContent = JSON.stringify(DESKTOP_SHELL_BOOTSTRAP);
+      script.textContent = JSON.stringify(bootstrap);
       (document.head ?? document.documentElement).appendChild(script);
     }
 

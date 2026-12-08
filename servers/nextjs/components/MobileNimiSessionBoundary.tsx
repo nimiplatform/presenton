@@ -29,29 +29,18 @@ interface ParsedMobileConfig {
   readonly remoteAccess?: NimiShellRemoteAccessConfig;
 }
 
-const DEFAULT_MOBILE_AI_SLOTS: NonNullable<NimiShellBootstrap['aiSlots']> = [
-  {
-    slotId: 'main',
-    capabilityContract: 'text.generate',
-    label: 'Writing & Editing',
-    description: 'Generate presentation outlines, slide drafts, and iterative slide edits.',
-    required: true,
-  },
-  {
-    slotId: 'image',
-    capabilityContract: 'image.generate',
-    label: 'Generated Images',
-    description: 'Optional model for generating slide illustrations and artwork.',
-    required: false,
-  },
-  {
-    slotId: 'embed',
-    capabilityContract: 'text.embed',
-    label: 'Icon & Document Search',
-    description: 'Embedding model for searching slide icons and uploaded document notes.',
-    required: false,
-  },
-];
+function readProjectedShellBootstrap(): NimiShellBootstrap | undefined {
+  if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
+    return __NIMI_APP_SHELL_BOOTSTRAP__;
+  }
+  const raw = process.env.NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP;
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as NimiShellBootstrap;
+  } catch {
+    return undefined;
+  }
+}
 
 let documentSession: ReturnType<typeof createMobileNimiAppSession> | undefined;
 
@@ -77,14 +66,13 @@ function getSession(config: ParsedMobileConfig) {
 
 function ensureMobileBootstrap(config: ParsedMobileConfig): void {
   if (typeof document === 'undefined' || document.getElementById('nimi-shell-bootstrap')) return;
+  const projected = readProjectedShellBootstrap();
+  if (!projected) return;
   const bootstrap: NimiShellBootstrap = {
+    ...projected,
     appId: config.appId,
-    displayName: 'Presenton',
-    surfaceTone: 'light',
-    accessMode: 'auth-required',
     carrier: 'mobile',
-    aiSlots: DEFAULT_MOBILE_AI_SLOTS,
-    remoteAccess: config.remoteAccess ?? { mode: 'pc-app-tunnel', routes: [] },
+    remoteAccess: config.remoteAccess ?? projected.remoteAccess ?? { mode: 'pc-app-tunnel', routes: [] },
   };
   const script = document.createElement('script');
   script.id = 'nimi-shell-bootstrap';
