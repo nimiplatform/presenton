@@ -1,34 +1,311 @@
+schema_version: 2
 app_id: io.github.nimiplatform.presenton
 public_slug: presenton
-display_name: Presenton
-version: 0.9.12-beta.2
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - native
+  - web
+  - mobile
+surface_tone: light
+access_mode: auth-required
+locales:
+  en:
+    display_name: Presenton
+    summary: Create slides from a short brief or a document, refine their text and layouts, and export PowerPoint or PDF from your PC workspace.
+  zh:
+    display_name: Presenton
+    summary: 输入主题或导入文档，逐页修改文字与版式，从电脑工作区导出 PowerPoint 或 PDF。
 app_access:
   - runtime.consume
-  - integration.consume
-  - integration.provide
-capability_contract_refs:
-  - text.generate
-  - image.generate
-  - text.embed
-required_standardized_feature_refs: []
+  - remote.tunnel
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Writing & Editing
+    description: Generate presentation outlines, slide drafts, and iterative slide edits.
+    required: true
+  - slot_id: image
+    capability_contract: image.generate
+    label: Generated Images
+    description: Optional model for generating slide illustrations and artwork.
+    required: false
+  - slot_id: embed
+    capability_contract: text.embed
+    label: Icon & Document Search
+    description: Embedding model for searching slide icons and uploaded document notes.
+    required: false
+remote_access:
+  mode: pc-app-tunnel
+  routes:
+    - path: /api/user-config
+      methods: [GET]
+      kind: http
+    - path: /api/read-file
+      methods: [POST]
+      kind: http
+    - path: /api/templates
+      methods: [GET]
+      kind: http
+    - path: /api/template
+      methods: [GET, POST]
+      kind: http
+    - path: /api/template/custom
+      methods: [GET, POST, DELETE]
+      kind: http
+    - path: /api/upload-image
+      methods: [POST]
+      kind: http
+    - path: /api/update-svg
+      methods: [GET]
+      kind: http
+    - path: /api/export-presentation
+      methods: [POST]
+      kind: http
+    - path: /api/export-presentation/file
+      methods: [GET]
+      kind: http
+    - path: /api/telemetry-status
+      methods: [GET]
+      kind: http
+    - path: /api/github-stars
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/presentation/all
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/presentation/create
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/create/blank
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/prepare
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/update
+      methods: [PATCH]
+      kind: http
+    - path: /api/ppt/presentation/slide_update
+      methods: [PATCH]
+      kind: http
+    - path: /api/ppt/presentation/generate
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/generate/async
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/edit
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/derive
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/stream/:id
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/presentation/status/:id
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/presentation/:id
+      methods: [GET, DELETE]
+      kind: http
+    - path: /api/ppt/presentation/:id/duplicate
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/:id/regenerate
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/presentation/:id/export
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/slide/edit
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/slide/edit-html
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/outlines/:id
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/ppt/outlines/stream/:id
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/generation/defaults
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/generation/stream
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/chat/conversations
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/chat/history
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/chat/conversation
+      methods: [DELETE]
+      kind: http
+    - path: /api/ppt/chat/message
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/chat/message/stream
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/files/upload
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/files/decompose
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/files/update
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/fonts/upload
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/fonts/list
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/fonts/uploaded
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/fonts/delete/:filename
+      methods: [DELETE]
+      kind: http
+    - path: /api/ppt/icons/search
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/images/search
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/images/generate
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/images/generated
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/images/upload
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/images/uploaded
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/images/:id
+      methods: [DELETE]
+      kind: http
+    - path: /api/ppt/template/all
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/template/fonts-upload-and-slides-preview
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/init
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/async
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/async/:taskId/retry
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/layouts/generate
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/layouts/create
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/generate-blocks
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/template/:templateId
+      methods: [GET, PATCH, DELETE]
+      kind: http
+    - path: /api/ppt/template/:templateId/layouts
+      methods: [PATCH]
+      kind: http
+    - path: /api/ppt/template/:templateId/theme
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/template/:templateId/clone
+      methods: [POST]
+      kind: http
+    - path: /api/ppt/community/presentations
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/community/presentations/:communityId
+      methods: [GET]
+      kind: http
+    - path: /api/ppt/business-settings
+      methods: [GET]
+      kind: http
+    - path: /api/v2/ppt/presentation/generate/smart
+      methods: [POST]
+      kind: http
+    - path: /api/v2/ppt/presentation/generate/smart/async
+      methods: [POST]
+      kind: http
+    - path: /api/async-tasks
+      methods: [GET]
+      kind: http
+    - path: /api/async-tasks/status/:id
+      methods: [GET]
+      kind: http
+    - path: /api/auth/status
+      methods: [GET]
+      kind: http
+    - path: /api/auth/presenton/status
+      methods: [GET]
+      kind: http
+    - path: /app_data/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /app_data/:dir/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /app_data/:dir/:sub/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /app_data/:dir/:sub/:sub2/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /static/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /static/:dir/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /static/:dir/:sub/:file
+      methods: [GET, HEAD]
+      kind: http
+    - path: /static/:dir/:sub/:sub2/:file
+      methods: [GET, HEAD]
+      kind: http
 storage_policy:
   kind: app-owned-os-storage
   os_storage_disclosure:
     - path_pattern: ~/Library/Application Support/Presenton Nimi/workspaces/
-      purpose: Presentation databases, templates, uploaded documents, generated images
-        and document retrieval caches, partitioned by the Nimi-managed App
-        workspace identifier
+      purpose: Presentation databases, templates, uploaded documents, generated images and document retrieval caches, partitioned by the Nimi-managed App workspace identifier
       expected_size_band: 10 MB–10 GB depending on imported media
     - path_pattern: '%APPDATA%/Presenton Nimi/workspaces/'
-      purpose: Windows presentation databases, templates, uploaded documents,
-        generated images and document retrieval caches, partitioned by the
-        Nimi-managed App workspace identifier
+      purpose: Windows presentation databases, templates, uploaded documents, generated images and document retrieval caches, partitioned by the Nimi-managed App workspace identifier
       expected_size_band: 10 MB–10 GB depending on imported media
     - path_pattern: User-selected download destinations
       purpose: Exported PDF and PPTX presentations
       expected_size_band: Up to hundreds of MB per presentation
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/presenton-shell-win32-x64
+      runtime_entry: payload/presenton-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/presenton-shell-darwin-arm64
+      runtime_entry: payload/presenton-shell.app/Contents/MacOS/presenton-shell
+      build_command: pnpm run build:electron:macos
 local_development:
   mobile:
     command: pnpm run dev:android
@@ -48,8 +325,6 @@ local_development:
     renderer_origin: http://127.0.0.1:6016
     host_source_directory: electron/nimi
 metadata:
-  summary: Create, edit and export presentations with Nimi AI and Presenton's
-    templates and slide editor.
   icon: electron/build/icon.iconset/icon_512x512.png
   release_notes: NIMI_RELEASE_NOTES.md
   author: Presenton contributors; Nimi adaptation contributors
@@ -61,50 +336,44 @@ metadata:
     primary_genre: creative-studio
     secondary_genres: []
     tag_ids:
-    - creativity
-    - editing
-    - text
+      - creativity
+      - editing
+      - text
     brand:
       accent_color: '#754FF5'
       surface_tone: vivid
     locales:
       en:
-        display_name: Presenton
         tagline: Shape a brief into an editable slide deck.
-        summary: Create slides from a short brief or a document, refine their text and layouts, and export PowerPoint or
-          PDF from your PC workspace.
-        introduction_file: NIMI_APP.md
         highlights:
-        - id: smart-slides
-          title: Start with a brief
-          description: Ask Smart mode for a first draft, then edit the generated slide directly on the canvas.
-          showcase_id: smart-editor
-        - id: outline-review
-          title: Review the outline
-          description: Organize a template-guided presentation before generating its slides.
-          showcase_id: outline-review
-        - id: portable-decks
-          title: Take your work with you
-          description: Save a PDF or an editable PowerPoint, including changes made in the connected browser.
-          showcase_id: deck-export
+          - id: smart-slides
+            title: Start with a brief
+            description: Ask Smart mode for a first draft, then edit the generated slide directly on the canvas.
+            showcase_id: smart-editor
+          - id: outline-review
+            title: Review the outline
+            description: Organize a template-guided presentation before generating its slides.
+            showcase_id: outline-review
+          - id: portable-decks
+            title: Take your work with you
+            description: Save a PDF or an editable PowerPoint, including changes made in the connected browser.
+            showcase_id: deck-export
       zh:
-        display_name: Presenton
         tagline: 从一段想法开始，做出可编辑的演示文稿。
-        summary: 输入主题或导入文档，逐页修改文字与版式，从电脑工作区导出 PowerPoint 或 PDF。
         introduction_file: NIMI_APP.zh.md
         highlights:
-        - id: smart-slides
-          title: 先写想法，再编辑幻灯片
-          description: 用 Smart 模式生成初稿，然后直接在画布上修改内容。
-          showcase_id: smart-editor
-        - id: outline-review
-          title: 先梳理大纲
-          description: 按模板制作时，可以先整理每页要讲的内容，再生成幻灯片。
-          showcase_id: outline-review
-        - id: portable-decks
-          title: 导出修改后的成稿
-          description: 将文稿保存为 PDF 或可编辑的 PowerPoint，保留在浏览器中完成的修改。
-          showcase_id: deck-export
+          - id: smart-slides
+            title: 先写想法，再编辑幻灯片
+            description: 用 Smart 模式生成初稿，然后直接在画布上修改内容。
+            showcase_id: smart-editor
+          - id: outline-review
+            title: 先梳理大纲
+            description: 按模板制作时，可以先整理每页要讲的内容，再生成幻灯片。
+            showcase_id: outline-review
+          - id: portable-decks
+            title: 导出修改后的成稿
+            description: 将文稿保存为 PDF 或可编辑的 PowerPoint，保留在浏览器中完成的修改。
+            showcase_id: deck-export
     media:
       capsule_wide:
         default: assets/storefront/capsule-wide.webp
@@ -122,52 +391,52 @@ metadata:
           en: Turn a brief into slides, beside a sample deck on reef telemetry.
           zh: 把想法做成演示文稿，右侧展示珊瑚礁观测示例。
       showcase:
-      - id: smart-editor
-        kind: poster
-        target_carrier: hosted-web
-        is_fictional_sample: true
-        default: assets/storefront/smart-seed-swap-web.png
-        title:
-          en: Edit a generated slide
-          zh: 编辑生成的幻灯片
-        caption:
-          en: A fictional library seed swap, generated in Smart mode and edited in the connected browser.
-          zh: 在浏览器中用 Smart 模式生成虚构的图书馆种子交换活动通知，再修改集合地点。
-        alt:
-          en: Presenton Web editor showing the Saturday Seed Swap slide, its reading-room location and seed-packet list.
-          zh: Presenton 网页编辑器展示周六种子交换活动幻灯片、阅览室地点与需要带的种子。
-      - id: outline-review
-        kind: poster
-        target_carrier: desktop
-        is_fictional_sample: true
-        default: assets/storefront/outline-en.webp
-        title:
-          en: Review the story slide by slide
-          zh: 逐页审阅大纲
-        caption:
-          en: Check the proposed sections before building a template-based deck.
-          zh: 先检查每页的大纲，再制作模板演示文稿。
-        alt:
-          en: Outline editor with a sequence of slide summaries and the outline assistant.
-          zh: 大纲编辑器按顺序显示每页内容，右侧为大纲助手。
-        locales:
-          zh: assets/storefront/outline-zh.webp
-      - id: deck-export
-        kind: poster
-        target_carrier: desktop
-        is_fictional_sample: true
-        default: assets/storefront/charts-export-en.webp
-        title:
-          en: Export your presentation
-          zh: 导出演示文稿
-        caption:
-          en: Save the finished chart deck as a PDF or an editable PowerPoint file.
-          zh: 将含图表的成稿保存为 PDF 或可编辑的 PowerPoint 文件。
-        alt:
-          en: Presentation editor with a sample chart and the PDF and PPTX export controls.
-          zh: 演示文稿编辑器展示示例图表和 PDF、PPTX 导出选项。
-        locales:
-          zh: assets/storefront/charts-export-zh.webp
+        - id: smart-editor
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/storefront/smart-seed-swap-web.png
+          title:
+            en: Edit a generated slide
+            zh: 编辑生成的幻灯片
+          caption:
+            en: A fictional library seed swap, generated in Smart mode and edited in the connected browser.
+            zh: 在浏览器中用 Smart 模式生成虚构的图书馆种子交换活动通知，再修改集合地点。
+          alt:
+            en: Presenton Web editor showing the Saturday Seed Swap slide, its reading-room location and seed-packet list.
+            zh: Presenton 网页编辑器展示周六种子交换活动幻灯片、阅览室地点与需要带的种子。
+        - id: outline-review
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/storefront/outline-en.webp
+          title:
+            en: Review the story slide by slide
+            zh: 逐页审阅大纲
+          caption:
+            en: Check the proposed sections before building a template-based deck.
+            zh: 先检查每页的大纲，再制作模板演示文稿。
+          alt:
+            en: Outline editor with a sequence of slide summaries and the outline assistant.
+            zh: 大纲编辑器按顺序显示每页内容，右侧为大纲助手。
+          locales:
+            zh: assets/storefront/outline-zh.webp
+        - id: deck-export
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          default: assets/storefront/charts-export-en.webp
+          title:
+            en: Export your presentation
+            zh: 导出演示文稿
+          caption:
+            en: Save the finished chart deck as a PDF or an editable PowerPoint file.
+            zh: 将含图表的成稿保存为 PDF 或可编辑的 PowerPoint 文件。
+          alt:
+            en: Presentation editor with a sample chart and the PDF and PPTX export controls.
+            zh: 演示文稿编辑器展示示例图表和 PDF、PPTX 导出选项。
+          locales:
+            zh: assets/storefront/charts-export-zh.webp
 safety_profile:
   intended_audience: general
   content_descriptors:
