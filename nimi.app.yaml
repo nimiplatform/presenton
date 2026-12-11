@@ -360,7 +360,7 @@ metadata:
             showcase_id: deck-export
       zh:
         tagline: 从一段想法开始，做出可编辑的演示文稿。
-        introduction_file: NIMI_APP.zh.md
+
         highlights:
           - id: smart-slides
             title: 先写想法，再编辑幻灯片

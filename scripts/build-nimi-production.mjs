@@ -21,9 +21,8 @@ for (const [command, args, cwd] of [
   ['node', ['scripts/build-nimi-electron.mjs', '--production'], '.'],
   ['node', ['scripts/package-nimi-electron.mjs'], '.'],
 ]) {
-  const executable = command === 'node' ? process.execPath : windows ? 'corepack.cmd' : 'corepack';
-  const commandArgs = command === 'pnpm' ? ['pnpm', ...args] : args;
-  const result = spawnSync(executable, commandArgs, { cwd, stdio: 'inherit', windowsHide: true, shell: windows && command === 'pnpm', env: { ...process.env, PRESENTON_ELECTRON_BUILD: 'true' } });
+  const executable = command === 'node' ? process.execPath : windows ? 'pnpm.cmd' : 'pnpm';
+  const result = spawnSync(executable, args, { cwd, stdio: 'inherit', windowsHide: true, shell: windows && command === 'pnpm', env: { ...process.env, PRESENTON_ELECTRON_BUILD: 'true' } });
   if (result.error || result.status !== 0) throw result.error || new Error(`${command} failed (${result.status})`);
 }
 } finally {

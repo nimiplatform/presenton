@@ -31,7 +31,7 @@ async function imagePart(part: any, services: NimiElectronAppBusinessServices, s
     if (!IMAGE_TYPES.has(mimeType)) throw new Error('Unsupported presentation input image type');
     const bytes = Buffer.from(part.data || dataUrl![2], 'base64');
     if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Invalid presentation input image size');
-    const uploaded = await services.ai.artifacts.upload({ bytes, mimeType });
+    const uploaded = await services.ai.artifacts.uploadStream({ body: bytes, mimeType, signal });
     signal.throwIfAborted();
     return { type: 'artifact-ref' as const, artifactId: uploaded.artifactId, mediaType: mimeType };
   }
