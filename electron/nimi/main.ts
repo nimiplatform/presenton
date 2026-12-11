@@ -126,7 +126,6 @@ void app.whenReady().then(async () => {
       'presenton.web.status': async () => ({
         registered: Boolean(tunnelProxy),
         error: tunnelError,
-        transferNote: tunnelProxy ? 'Connected via Nimi pc-app-tunnel.' : '',
       }),
       'presenton.backend.retry': async () => {
         if (bridge) {

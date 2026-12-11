@@ -3,7 +3,7 @@
 Turn a topic or source document into slides. Use Smart mode for a first draft you can edit on the canvas, or choose Standard mode to review an outline and apply a template.
 
 1. Open Presenton on your PC through Nimi. To use the connected browser editor, keep that PC workspace open and allow the Presenton Web app to access it in Nimi Home → Integrations.
-2. In **Settings → AI models**, apply your device’s selected models or choose a writing model for the default configuration. Image generation and document or icon retrieval use their own models. Text-only Smart slides can be created with just a writing model.
+2. Use the **Nimi** button at the edge of the window to choose a writing model. Text-only Smart slides need just that model. Choose an image model for artwork or an embedding model for document and icon search.
 3. Choose **Create new Presentation**, describe your audience and main points, and set a slide count. Click a text element to edit it. After your changes save, use **Export** to download an editable PowerPoint or a PDF.
 
 ## Your work and connections

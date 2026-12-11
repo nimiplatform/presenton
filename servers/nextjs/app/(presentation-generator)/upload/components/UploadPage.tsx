@@ -159,16 +159,32 @@ const UploadPage = ({
   const webWorkspace = useWebWorkspace();
   const disconnected = webWorkspace?.ready === false;
   const scope = webWorkspace?.scope;
-  const [writingState, setWritingState] = useState<string>('loading');
+  const shell = webWorkspace?.shell;
+  const [writingState, setWritingState] = useState('loading');
   useEffect(() => {
     if (!scope) return;
-    let current = true;
-    setWritingState('loading');
-    void scope.client.aiConfig.get().then(snapshot => {
-      if (current) setWritingState(snapshot.effectiveSelections.find(row => row.capabilityContract === 'text.generate')?.state ?? 'missing');
-    }).catch(() => { if (current && !scope.signal.aborted) setWritingState('unavailable'); });
-    return () => { current = false; };
-  }, [scope]);
+    let revision = 0;
+
+    const refresh = async () => {
+      const request = ++revision;
+      setWritingState('loading');
+      try {
+        const { effectiveSelections } = await scope.client.aiConfig.get({ slotId: 'main' });
+        if (request !== revision || scope.signal.aborted) return;
+        const writing = effectiveSelections.find(row => row.capabilityContract === 'text.generate');
+        setWritingState(writing?.state ?? 'missing');
+      } catch {
+        if (request === revision && !scope.signal.aborted) setWritingState('unavailable');
+      }
+    };
+    const onChange = () => { void refresh(); };
+    shell?.addEventListener('nimi:slot-change', onChange);
+    void refresh();
+    return () => {
+      revision++;
+      shell?.removeEventListener('nimi:slot-change', onChange);
+    };
+  }, [scope, shell]);
   const needsWritingModel = !!webWorkspace && writingState !== 'ready';
   const zh = webLanguage() === 'zh';
   const router = useRouter();
@@ -674,7 +690,9 @@ const UploadPage = ({
 
         {needsWritingModel && !disconnected && writingState !== 'loading' && <p role="status" className="mb-3 rounded-lg border p-3 text-sm">
           {writingState === 'missing' ? (zh ? '尚未配置写作模型。' : 'Choose a writing model to generate slides.'):
-            (zh ? '当前写作模型尚未就绪。' : 'The selected writing model is not ready.')} <a className="underline" href="/settings">{zh ? '模型设置' : 'AI model settings'}</a>
+            (zh ? '当前写作模型尚未就绪。' : 'The selected writing model is not ready.')} <button type="button" className="underline" onClick={() => shell?.openModelDrawer('main')}>
+              {zh ? '选择写作模型' : 'Choose writing model'}
+            </button>
         </p>}
         <div data-generate-guide="prompt" className="motion-enter motion-delay-2">
         <PromptInput

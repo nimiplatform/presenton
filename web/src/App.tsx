@@ -1,6 +1,8 @@
 import React, { Suspense, useEffect } from 'react';
 import Link from 'next/link';
-import NimiModelConfig from '@/components/NimiModelConfig';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store/store';
+import { IMAGE_PROVIDERS, WEB_SEARCH_PROVIDERS } from '@/utils/providerConstants';
 import { webLanguage } from '@/lib/web-workspace-context';
 import { Loader2 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -41,17 +43,29 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 }
 
 function WebSettingsView() {
-  const language = webLanguage();
-  const zh = language === 'zh';
+  const zh = webLanguage() === 'zh';
+  const settings = useSelector((state: RootState) => state.userConfig.llm_config);
+  const imageSource = settings.DISABLE_IMAGE_GENERATION
+    ? (zh ? '占位图' : 'Placeholders')
+    : IMAGE_PROVIDERS[settings.IMAGE_PROVIDER || 'nimi']?.label;
+  const searchSource = settings.WEB_GROUNDING
+    ? WEB_SEARCH_PROVIDERS[settings.WEB_SEARCH_PROVIDER || 'auto']?.label
+    : (zh ? '关闭' : 'Off');
   return (
     <main className="mx-auto w-full max-w-3xl space-y-5 px-5 py-7">
-      <Link className="text-sm underline" href="/dashboard">{zh ? '返回演示文稿' : 'Back to presentations'}</Link>
+      <h1 className="font-syne text-2xl font-semibold">{zh ? '演示文稿设置' : 'Presentation settings'}</h1>
+      <dl className="grid grid-cols-2 gap-3">
+        <dt>{zh ? '幻灯片配图' : 'Slide images'}</dt>
+        <dd>{imageSource || settings.IMAGE_PROVIDER}</dd>
+        <dt>{zh ? '网页搜索' : 'Web search'}</dt>
+        <dd>{searchSource || settings.WEB_SEARCH_PROVIDER}</dd>
+      </dl>
       <p className="text-sm text-[#525252]">
         {zh
-          ? '图库、搜索服务和 Community 账号可在电脑的 Presenton 设置中管理。'
-          : 'Manage stock-image services, search providers, and your Community account in Presenton on your PC.'}
+          ? '请在电脑的 Presenton 设置中更改图库、搜索服务或社区账号。点击屏幕边缘的 Nimi 按钮可更换模型。'
+          : 'Change these services or your Community account in Presenton on your PC. Use the Nimi button at the edge of the screen to switch models.'}
       </p>
-      <NimiModelConfig />
+      <Link className="inline-block text-sm underline" href="/dashboard">{zh ? '返回演示文稿' : 'Back to presentations'}</Link>
     </main>
   );
 }
@@ -66,10 +80,10 @@ function UploadRoute() {
       <main className="flex flex-1 flex-col pb-10 pt-[46px]">
         <div className="motion-enter mb-7 flex flex-col items-center justify-center gap-1.5 px-4 text-center">
           <h1 className="font-syne text-[36px] font-medium leading-normal tracking-[-0.58px] text-[#101323] sm:text-[48px] lg:text-[58px] lg:leading-[70px]">
-            Turn Ideas into Slides
+            Create a presentation
           </h1>
           <p className="max-w-[609px] font-syne text-base leading-[1.4] tracking-[0.2px] text-[#101323CC] sm:text-xl">
-            Turn prompts or documents into presentations with AI
+            Describe your topic or upload a document to start a draft.
           </p>
         </div>
         <UploadPage

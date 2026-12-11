@@ -1,5 +1,4 @@
 "use client";
-import { getNimiShell } from "@nimiplatform/app-shell";
 
 import React, {
   useState,
@@ -21,21 +20,14 @@ import Image from "next/image";
 import { Loader2 } from "lucide-react";
 import { trackEvent, MixpanelEvent } from "@/utils/mixpanel";
 import { usePathname, useRouter } from "next/navigation";
-import { useSelector } from "react-redux";
-import { RootState } from "@/store/store";
 import { notify } from "@/components/ui/sonner";
 import { sanitizeAnalyticsError } from "@/utils/analytics";
-import { IMAGE_PROVIDERS, LLM_PROVIDERS } from "@/utils/providerConstants";
 import { BlankPresentationDialog } from "./BlankPresentationDialog";
 import styles from "./dashboardMotion.module.css";
 
 const actionCardBase =
   "absolute aspect-[16/9] h-[46.238px] w-[82.201px] rounded-[4.474px] border border-white/50 bg-cover bg-center bg-no-repeat shadow-[0_8px_18px_rgba(16,24,40,0.18)]";
 
-const dashboardHeaderPill =
-  "inline-flex shrink-0 items-center justify-center rounded-full text-[#191919] transition-colors hover:bg-[#F8F8FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-2";
-
-const dashboardHeaderAsset = (name: string) => `/dashboard-header/${name}`;
 const dashboardBodyAsset = (name: string) => `/dashboard-body/${name}`;
 
 
@@ -198,108 +190,11 @@ const sortPresentationsNewestFirst = (presentations: PresentationResponse[]) =>
   });
 
 function DashboardHeader() {
-  const pathname = usePathname();
-  const llmConfig = useSelector(
-    (state: RootState) => state.userConfig.llm_config,
-  );
-  const [isElectronApp, setIsElectronApp] = useState(false);
-
-  const textProvider = LLM_PROVIDERS[llmConfig.LLM || "nimi"];
-  const imageProvider = llmConfig.DISABLE_IMAGE_GENERATION
-    ? undefined
-    : IMAGE_PROVIDERS[llmConfig.IMAGE_PROVIDER || ""];
-  const configuredProviders = [textProvider, imageProvider].filter(
-    (provider): provider is NonNullable<typeof provider> =>
-      Boolean(provider?.icon),
-  );
-
-  useEffect(() => {
-    setIsElectronApp(Boolean(window.presentonHost));
-
-  }, []);
-
   return (
-    <header className="sticky top-0 z-50 ml-7 mr-[9px] flex h-[105px] items-center justify-between border-b border-[#EDEEEF] bg-white px-1 max-lg:h-auto max-lg:min-h-[105px] max-lg:flex-col max-lg:items-start max-lg:gap-4 max-lg:py-5">
-      <div className="flex w-[504.392px] max-w-full shrink-0 items-center gap-3.5 max-xl:w-auto">
-        <h1 className="whitespace-nowrap font-syne text-[22px] font-medium leading-normal tracking-[-0.66px] text-[#101323]">
-          Dashboard
-        </h1>
-      </div>
-
-      <div className="max-w-full overflow-x-auto hide-scrollbar lg:overflow-visible">
-        <div className="flex h-[42.24px] w-max max-w-none items-center gap-3 rounded-full pl-3">
-          <div className="flex h-[42.24px] items-center gap-[18px] rounded-[32px] border border-[#EDEEEF] bg-white px-3 py-1">
-            <Link
-              href="/settings"
-              className={`${dashboardHeaderPill} h-[26.1px] gap-1.5 p-1.5`}
-              onClick={() =>
-                trackEvent(MixpanelEvent.Navigation, {
-                  from: pathname,
-                  to: "/settings",
-                  source: "dashboard_header_settings",
-                })
-              }
-            >
-              <span
-                className="flex h-[34.1px] shrink-0 items-center"
-                title={configuredProviders
-                  .map((provider) => provider.label)
-                  .join(" + ")}
-              >
-                {configuredProviders.map((provider, index) => (
-                  <span
-                    key={`${provider.value}-${index}`}
-                    className={`relative h-[22px] w-[22px] shrink-0 overflow-hidden rounded-full border-[1.238px] border-[#EDEEEF] bg-white ${
-                      index > 0 ? "-ml-[4.4px]" : "z-10"
-                    }`}
-                  >
-                    <Image
-                      src={provider.icon!}
-                      alt=""
-                      aria-hidden="true"
-                      width={224}
-                      height={224}
-                      className="h-full w-full rounded-full object-cover"
-                    />
-                  </span>
-                ))}
-              </span>
-              <span className="font-syne text-sm font-medium leading-[17.6px] tracking-[0.56px]">
-                Settings
-              </span>
-            </Link>
-
-
-          </div>
-
-          {isElectronApp && (
-            <button
-              type="button"
-              aria-label="Manage Presenton in Nimi"
-              title="Manage Presenton in Nimi"
-              className="relative flex h-[42.24px] w-[42.24px] shrink-0 items-center justify-center rounded-full border-[1.32px] border-[#D9D6FE] bg-[#FAFAFF] transition-colors hover:bg-[#F3F0FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A5AF8] focus-visible:ring-offset-2"
-              onClick={() => { getNimiShell()?.openModelDrawer('main'); }}
-            >
-              <Image
-                src={dashboardHeaderAsset("update-arrow.svg")}
-                alt=""
-                aria-hidden="true"
-                width={16}
-                height={16}
-                className="h-4 w-4 -rotate-90"
-              />
-              <Image
-                src={dashboardHeaderAsset("update-badge.svg")}
-                alt=""
-                aria-hidden="true"
-                width={14}
-                height={14}
-                className="absolute left-[26.44px] top-[-2.32px] h-[13.2px] w-[13.2px]"
-              />
-            </button>
-          )}
-        </div>
-      </div>
+    <header className="sticky top-0 z-50 mx-7 flex min-h-20 items-center border-b border-[#EDEEEF] bg-white">
+      <h1 className="font-syne text-[22px] font-medium tracking-[-0.66px] text-[#101323]">
+        Dashboard
+      </h1>
     </header>
   );
 }

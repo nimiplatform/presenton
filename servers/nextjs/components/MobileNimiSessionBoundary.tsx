@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   createMobileNimiAppSession,
@@ -16,7 +16,6 @@ import { bindMobileWorkspace } from '@/lib/mobile-workspace-client';
 import { MobileIdentityWorkspace } from '@/lib/mobile-identity-workspace';
 import { saveAndroidExport } from '@/lib/android-export';
 import { store } from '@/store/store';
-import RemoteAccountHeader from './RemoteAccountHeader';
 
 interface ParsedMobileConfig {
   readonly appId: string;
@@ -277,8 +276,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
   }, [workspace, ready, pathname, params]);
 
   return (
-    <div className="presenton-web flex min-h-dvh min-w-0 flex-col" style={{ '--presenton-shell-bar': '45px' } as CSSProperties}>
-      <RemoteAccountHeader />
+    <div className="presenton-web flex min-h-dvh min-w-0 flex-col">
       <input
         ref={inputRef}
         type="file"
@@ -292,7 +290,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       {workspace && workspace.files.length > 0 && (
         <section className="space-y-2 border-b bg-white p-3 text-sm" aria-live="polite">
           <strong className="break-words">{workspace.files.map((file) => file.name).join(', ')}</strong>
-          <p>{workspace.canDeliver() ? 'Use these files for the upload action you opened. Your presentation will keep its normal upload limits.' : 'Your files are retained. Reconnect, then reopen the upload action to use them. Unfinished work was not replayed.'}</p>
+          <p>{workspace.canDeliver() ? 'Confirm which files to add to this presentation.' : 'Your files are still selected. Reconnect and reopen the upload to use them.'}</p>
           <div className="flex flex-wrap gap-2">
             <button disabled={!workspace.canDeliver()} className="min-h-11 rounded border px-3 disabled:opacity-50" onClick={() => workspace.deliver()}>Use selected files</button>
             <button className="min-h-11 rounded border px-3" onClick={() => workspace.discard()}>Discard selection</button>

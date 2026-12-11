@@ -1,4 +1,5 @@
 "use client";
+import { getNimiShell } from "@nimiplatform/app-shell";
 import { useWebWorkspace } from "@/lib/web-workspace-context";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -460,9 +461,11 @@ const OutlinePage: React.FC = () => {
                     <h2 className="mb-2 font-semibold">Outline generation stopped</h2>
                     <p>{outlineError}</p>
                     {streamState.diagnosticStage && <details className="mt-2"><summary>Technical details</summary><code>{streamState.diagnosticStage}</code></details>}
-                    <p className="mt-2">Your prompt and settings are kept. Nothing is generated automatically when you reopen this failed draft.</p>
+                    <p className="mt-2">Your prompt and settings are saved. Choose Try again to generate a new outline.</p>
                     <div className="mt-4 flex gap-4">
-                      <a href="/settings" className="underline">Open AI model settings</a>
+                      <button type="button" className="underline" onClick={() => getNimiShell()?.openModelDrawer('main')}>
+                        Choose writing model
+                      </button>
                       {streamState.error && <button type="button" disabled={outlineControlsBusy || disconnected} onClick={handleRegenerateOutline} className="font-semibold underline">Try again</button>}
                     </div>
                   </div>

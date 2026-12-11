@@ -373,8 +373,8 @@ function UploadPanel({
             i
           </span>
           <p>
-            Template creation uses slide images. In Settings → AI models, select
-            a Nimi text model that supports image inputs and structured output.
+            Choose a writing model that accepts slide images and returns structured text.
+            Use the Nimi button at the edge of the window to change models.
           </p>
         </div>
       </div>

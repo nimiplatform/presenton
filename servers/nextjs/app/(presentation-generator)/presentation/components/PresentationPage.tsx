@@ -843,9 +843,6 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
             >
               Go to Upload
             </Button>
-            <Button variant="outline" onClick={() => router.push("/settings")}>
-              AI model settings
-            </Button>
           </div>
         </div>
       </div>
@@ -853,7 +850,7 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
   }
 
   return (
-    <div className="overflow-hidden font-syne" style={{ height: 'calc(100dvh - var(--presenton-shell-bar, 0px))' }}>
+    <div className="h-dvh overflow-hidden font-syne">
       <OverlayLoader
         show={loadingState.isLoading}
         text={loadingState.message}

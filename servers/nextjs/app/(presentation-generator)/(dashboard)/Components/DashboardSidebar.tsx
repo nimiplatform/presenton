@@ -49,8 +49,7 @@ const DashboardSidebar = ({
                 className={`flex min-h-11 flex-1 items-center justify-center rounded-lg px-1.5 text-xs ${pathname === item.href ? 'bg-[#EDE9FE] font-semibold text-[#5146E5]' : 'text-slate-700'}`}>{item.label}</Link>)}
         </nav>
         <aside
-            className={`sticky hidden w-[114px] shrink-0 flex-col justify-between border-r border-[#E1E1E5] bg-[#F6F6F9] px-4 py-8 backdrop-blur md:flex ${pathname === "/admin" ? "max-sm:w-[64px] max-sm:px-2 max-sm:[&_span]:hidden" : ""}`}
-            style={{ top: 'var(--presenton-shell-bar, 0px)', height: 'calc(100dvh - var(--presenton-shell-bar, 0px))' }}
+            className={`sticky top-0 hidden h-dvh w-[114px] shrink-0 flex-col justify-between border-r border-[#E1E1E5] bg-[#F6F6F9] px-4 py-8 backdrop-blur md:flex ${pathname === "/admin" ? "max-sm:w-[64px] max-sm:px-2 max-sm:[&_span]:hidden" : ""}`}
             aria-label="Dashboard sidebar"
         >
             <div>

@@ -1,10 +1,9 @@
 'use client';
-import { Fragment, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { waitForNimiShell, type NimiAppScope, type NimiShellElement } from '@nimiplatform/app-shell';
 import { installTunnelPathBridge } from '@/lib/web-workspace';
 import { WebWorkspaceContext, webLanguage } from '@/lib/web-workspace-context';
 import { store } from '@/store/store';
-import RemoteAccountHeader from './RemoteAccountHeader';
 
 const REVOCATION_REASON_CODES = new Set([
   'RUNTIME_CLIENT_SOURCE_PAUSED',
@@ -103,8 +102,7 @@ export default function WebNimiSessionBoundary({ children }: { children: ReactNo
   }
 
   return (
-    <div className="presenton-web" style={{ '--presenton-shell-bar': '45px' } as CSSProperties}>
-      <RemoteAccountHeader />
+    <div className="presenton-web">
       <WebWorkspaceContext.Provider value={{ scope, ready, shell }}>
         {!ready && viewKey && (
           <p role="status" className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">

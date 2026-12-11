@@ -82,8 +82,8 @@ export default function NimiSessionBoundary({ children }: { children: ReactNode 
   return (
     <main className="flex min-h-screen items-center justify-center bg-white p-8">
       <section className="w-full max-w-xl space-y-5" aria-live="polite">
-        <h1 className="font-syne text-3xl text-[#191919]">Open Presenton with Nimi</h1>
-        <p className="text-base text-[#525252]">Nimi authorizes this App and supplies its AI models. Keep Nimi open while you create and edit presentations.</p>
+        <h1 className="font-syne text-3xl text-[#191919]">Opening your presentations</h1>
+        <p className="text-base text-[#525252]">Keep Nimi Home running while Presenton connects to your workspace.</p>
         <p className="break-words text-sm text-[#525252]">{message}</p>
         <Button
           onClick={() => {
