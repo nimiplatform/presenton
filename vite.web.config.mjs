@@ -40,6 +40,19 @@ function copyPresentonPublicAssets(publicDir, vendorTargetPrefix) {
   };
 }
 
+export function createEditorShellPlugin(options, sharedAndroidDev) {
+  const nimi = nimiAppVitePlugin(options);
+  if (sharedAndroidDev) {
+    // Capacitor shares this HTTPS origin. Only browser pages need the injected Web shell.
+    const injectWebShell = nimi.transformIndexHtml;
+    nimi.transformIndexHtml = (html, context) => {
+      const url = new URL(context.originalUrl, 'https://localhost');
+      return url.searchParams.get('presentonMobile') === '1' ? html : injectWebShell(html, context);
+    };
+  }
+  return nimi;
+}
+
 export default defineConfig(({ command, mode }) => {
   const release = mode === 'release' || mode === 'web-release' || process.env.NIMI_WEB_RELEASE === '1';
   const serve = command === 'serve';
@@ -57,6 +70,9 @@ export default defineConfig(({ command, mode }) => {
     process.env.NIMI_DEV_REALM = 'local';
   }
   const env = process.env;
+  const sharedAndroidDev = serve && !localWeb && env.NIMI_DEV_REALM === 'local';
+  const mobile = mode === 'mobile';
+  const nimi = createEditorShellPlugin({ root: repoRoot, env, credentialMode: 'same-origin-cookie', release }, sharedAndroidDev);
   const webVersion = env.NIMI_WEB_VERSION ?? pkg.version;
   const vendorPrefix = release ? `/_releases/${webVersion}` : '';
   const vendorTargetPrefix = release ? `_releases/${webVersion}` : '';
@@ -75,9 +91,8 @@ export default defineConfig(({ command, mode }) => {
         { find: /^next\/script$/, replacement: path.join(webRoot, 'src/shims/next-script.tsx') },
         {
           find: /^@\/components\/NimiSessionBoundary$/,
-          replacement: serve || mode === 'mobile'
-            ? path.join(nextRoot, 'components/RemoteNimiSessionBoundary.tsx')
-            : path.join(nextRoot, 'components/WebNimiSessionBoundary.tsx'),
+          replacement: path.join(nextRoot, 'components', mobile ? 'MobileNimiSessionBoundary.tsx'
+            : sharedAndroidDev ? 'RemoteNimiSessionBoundary.tsx' : 'WebNimiSessionBoundary.tsx'),
         },
         { find: /^@\//, replacement: `${nextRoot}/` },
       ],
@@ -85,7 +100,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       'process.env.NEXT_PUBLIC_NIMI_WEB_CONFIG': JSON.stringify('pc-app-tunnel'),
       'process.env.NEXT_PUBLIC_NIMI_MOBILE_CONFIG': JSON.stringify(
-        !release && !localWeb && (serve || mode === 'mobile') ? JSON.stringify(readMobileAccess()) : '',
+        (sharedAndroidDev || mobile) ? JSON.stringify(readMobileAccess()) : '',
       ),
       'process.env.NEXT_PUBLIC_PRESENTON_VENDOR_PREFIX': JSON.stringify(vendorPrefix),
       'process.env.NEXT_PUBLIC_PRESENTON_ELECTRON_PLATFORM': JSON.stringify(''),
@@ -101,12 +116,7 @@ export default defineConfig(({ command, mode }) => {
       sourcemap: false,
     },
     plugins: [
-      nimiAppVitePlugin({
-        root: repoRoot,
-        env,
-        credentialMode: 'same-origin-cookie',
-        release,
-      }),
+      nimi,
       react(),
       ...(!serve ? [copyPresentonPublicAssets(path.join(nextRoot, 'public'), vendorTargetPrefix)] : []),
     ],

@@ -10,7 +10,7 @@ import {
   createTunnelWorkspaceForwarder,
   mapTunnelPathToUpstream,
 } from '../electron/nimi/web-workspace.ts';
-import { readMobileTunnelRoutes } from './mobile-config.mjs';
+import { readMobileBootstrap } from './mobile-config.mjs';
 import {
   installTunnelPathBridge,
   isBusinessWorkspacePath,
@@ -25,7 +25,12 @@ test('manifest remote_access.routes matches PRESENTON_MANIFEST_TUNNEL_ROUTES and
   const manifest = parseYaml(readFileSync(path.join(repoRoot, 'nimi.app.yaml'), 'utf8'));
   assert.equal(manifest.remote_access?.mode, 'pc-app-tunnel');
   assert.deepEqual(manifest.remote_access?.routes, PRESENTON_MANIFEST_TUNNEL_ROUTES);
-  assert.deepEqual(readMobileTunnelRoutes(), PRESENTON_MANIFEST_TUNNEL_ROUTES);
+  const bootstrap = readMobileBootstrap();
+  assert.equal(bootstrap.appId, manifest.app_id);
+  assert.equal(bootstrap.carrier, 'mobile');
+  assert.deepEqual(bootstrap.aiSlots.map(slot => slot.slotId), ['main', 'image', 'embed']);
+  assert.equal(bootstrap.remoteAccess.mode, 'pc-app-tunnel');
+  assert.deepEqual(bootstrap.remoteAccess.routes, PRESENTON_MANIFEST_TUNNEL_ROUTES);
 });
 
 test('Web workspace admits business routes and rejects arbitrary network, Runtime and provider access', () => {

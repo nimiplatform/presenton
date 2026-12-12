@@ -177,7 +177,9 @@ const UploadPage = ({
         if (request === revision && !scope.signal.aborted) setWritingState('unavailable');
       }
     };
-    const onChange = () => { void refresh(); };
+    const onChange = (event: CustomEvent<{ slotId: string }>) => {
+      if (event.detail.slotId === 'main') void refresh();
+    };
     shell?.addEventListener('nimi:slot-change', onChange);
     void refresh();
     return () => {
@@ -690,7 +692,7 @@ const UploadPage = ({
 
         {needsWritingModel && !disconnected && writingState !== 'loading' && <p role="status" className="mb-3 rounded-lg border p-3 text-sm">
           {writingState === 'missing' ? (zh ? '尚未配置写作模型。' : 'Choose a writing model to generate slides.'):
-            (zh ? '当前写作模型尚未就绪。' : 'The selected writing model is not ready.')} <button type="button" className="underline" onClick={() => shell?.openModelDrawer('main')}>
+            (zh ? '当前写作模型尚未就绪。' : 'The selected writing model is not ready.')} <button type="button" className="underline" onClick={() => shell?.openCenter({ section: 'models', slotId: 'main' })}>
               {zh ? '选择写作模型' : 'Choose writing model'}
             </button>
         </p>}

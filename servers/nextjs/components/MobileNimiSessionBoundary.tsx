@@ -18,27 +18,12 @@ import { saveAndroidExport } from '@/lib/android-export';
 import { store } from '@/store/store';
 
 interface ParsedMobileConfig {
-  readonly appId: string;
+  readonly bootstrap: NimiShellBootstrap & { appId: string; remoteAccess: NimiShellRemoteAccessConfig };
   readonly clientId: string;
   readonly realmEnvironmentId: string;
   readonly realmBaseUrl: string;
   readonly officialWebBaseUrl: string;
   readonly redirectUri: string;
-  readonly enableTunnel?: boolean;
-  readonly remoteAccess?: NimiShellRemoteAccessConfig;
-}
-
-function readProjectedShellBootstrap(): NimiShellBootstrap | undefined {
-  if (typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined') {
-    return __NIMI_APP_SHELL_BOOTSTRAP__;
-  }
-  const raw = process.env.NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP;
-  if (!raw) return undefined;
-  try {
-    return JSON.parse(raw) as NimiShellBootstrap;
-  } catch {
-    return undefined;
-  }
 }
 
 let documentSession: ReturnType<typeof createMobileNimiAppSession> | undefined;
@@ -50,29 +35,16 @@ function readParsedMobileConfig(): ParsedMobileConfig {
   return JSON.parse(process.env.NEXT_PUBLIC_NIMI_MOBILE_CONFIG) as ParsedMobileConfig;
 }
 
-function getSession(config: ParsedMobileConfig) {
+function getSession({ bootstrap, ...access }: ParsedMobileConfig) {
   return documentSession ??= createMobileNimiAppSession({
-    appId: config.appId,
-    clientId: config.clientId,
-    realmEnvironmentId: config.realmEnvironmentId,
-    realmBaseUrl: config.realmBaseUrl,
-    officialWebBaseUrl: config.officialWebBaseUrl,
-    redirectUri: config.redirectUri,
-    enableTunnel: true,
-    remoteAccess: config.remoteAccess ?? { mode: 'pc-app-tunnel', routes: [] },
+    ...access,
+    appId: bootstrap.appId,
+    remoteAccess: bootstrap.remoteAccess,
   });
 }
 
-function ensureMobileBootstrap(config: ParsedMobileConfig): void {
-  if (typeof document === 'undefined' || document.getElementById('nimi-shell-bootstrap')) return;
-  const projected = readProjectedShellBootstrap();
-  if (!projected) return;
-  const bootstrap: NimiShellBootstrap = {
-    ...projected,
-    appId: config.appId,
-    carrier: 'mobile',
-    remoteAccess: config.remoteAccess ?? projected.remoteAccess ?? { mode: 'pc-app-tunnel', routes: [] },
-  };
+function ensureMobileBootstrap({ bootstrap }: ParsedMobileConfig): void {
+  if (document.getElementById('nimi-shell-bootstrap')) return;
   const script = document.createElement('script');
   script.id = 'nimi-shell-bootstrap';
   script.type = 'application/json';
@@ -301,7 +273,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       <WebWorkspaceContext.Provider value={{ scope, ready, shell }}>
         {!ready && viewKey && (
           <p role="status" className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">
-            Reconnecting to your PC Presenton workspace. Saving and generation resume when your PC is ready.
+            Reconnecting to your PC Presenton workspace. Changes stay in this editor. Wait for reconnection before starting a new generation.
           </p>
         )}
         {shell && viewKey && workspace ? (

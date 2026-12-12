@@ -1,4 +1,5 @@
 'use client';
+import { getNimiShell } from '@nimiplatform/app-shell';
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import PresentonWebStatus from '@/components/PresentonWebStatus';
@@ -51,7 +52,10 @@ export default function SettingsPage() {
           <div className="space-y-2"><label htmlFor="image-source" className="block font-medium">Slide images</label>
             <select id="image-source" value={source} className="min-h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3" onChange={(event) => setSettings((current) => ({ ...current, DISABLE_IMAGE_GENERATION: event.target.value === 'disabled', ...(event.target.value !== 'disabled' ? { IMAGE_PROVIDER: event.target.value } : {}) }))}>
               <option value="nimi">Generate with Nimi</option><option value="pexels">Search Pexels stock photos</option><option value="pixabay">Search Pixabay stock photos</option><option value="disabled">Use placeholders</option>
-            </select><p className="text-sm text-[#525252]">Choose a generation model with the Nimi button at the edge of the window. Stock photo services require their own account keys.</p></div>
+            </select>
+            {source === 'nimi' && <button type="button" className="text-sm underline" onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'image' })}>Choose image model</button>}
+            {['pexels', 'pixabay'].includes(source) && <p className="text-sm text-[#525252]">Stock photo services require their own account keys.</p>}
+          </div>
           {['pexels', 'pixabay'].includes(source) && <div className="space-y-2"><label htmlFor="stock-key" className="block font-medium">{source === 'pexels' ? 'Pexels' : 'Pixabay'} API key</label><input id="stock-key" type="password" autoComplete="off" className="min-h-11 w-full rounded-lg border border-[#D1D5DB] px-3" value={String(settings[source === 'pexels' ? 'PEXELS_API_KEY' : 'PIXABAY_API_KEY'] || '')} onChange={(event) => setSettings((current) => ({ ...current, [source === 'pexels' ? 'PEXELS_API_KEY' : 'PIXABAY_API_KEY']: event.target.value }))} /></div>}
         </>}
         {section === 'search' && <WebSearchProvider llmConfig={settings} setLlmConfig={setSettings} />}

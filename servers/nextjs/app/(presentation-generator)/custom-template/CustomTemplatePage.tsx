@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
+import { getNimiShell } from "@nimiplatform/app-shell";
 
 import React, {
   useCallback,
@@ -373,8 +374,10 @@ function UploadPanel({
             i
           </span>
           <p>
-            Choose a writing model that accepts slide images and returns structured text.
-            Use the Nimi button at the edge of the window to change models.
+            The writing model must accept slide images and return structured text.{' '}
+            <button type="button" className="underline" onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}>
+              Choose writing model
+            </button>
           </p>
         </div>
       </div>

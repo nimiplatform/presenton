@@ -108,7 +108,7 @@ export default function WebNimiSessionBoundary({ children }: { children: ReactNo
           <p role="status" className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">
             {zh
               ? '正在连接主电脑的 Presenton 工作区，连接恢复后可保存和生成。'
-              : 'Connecting to your PC Presenton workspace. Saving and generation resume when your PC is ready.'}
+              : 'Connecting to your PC Presenton workspace. Changes stay in this editor. Wait for reconnection before starting a new generation.'}
           </p>
         )}
         {viewKey ? (

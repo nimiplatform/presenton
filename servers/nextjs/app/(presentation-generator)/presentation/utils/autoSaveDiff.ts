@@ -87,3 +87,23 @@ export const getAutoSaveChanges = (
       fingerprintValue({ title: data.title }),
   };
 };
+
+// Slide updates don't advance a deck-wide revision. A lost response may mean
+// the server has already saved some (or all) of the requested changes.
+export function reconcileAutoSave(
+  acknowledged: AutoSaveSnapshot,
+  draft: PresentationData,
+  remote: PresentationData
+): AutoSaveSnapshot | null {
+  if (acknowledged.presentationId !== remote.id || draft.id !== remote.id) return null;
+  const server = createAutoSaveSnapshot(remote);
+  const local = createAutoSaveSnapshot(draft);
+  const matches = (value: string, before: string, after: string) =>
+    value === before || value === after;
+  if (!matches(server.metadataFingerprint, acknowledged.metadataFingerprint, local.metadataFingerprint)) return null;
+  if (!matches(fingerprintValue(server.slideOrder), fingerprintValue(acknowledged.slideOrder), fingerprintValue(local.slideOrder))) return null;
+  for (const id of server.slideOrder) {
+    if (!matches(server.slideFingerprints[id], acknowledged.slideFingerprints[id], local.slideFingerprints[id])) return null;
+  }
+  return server;
+}

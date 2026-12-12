@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useDispatch } from "react-redux";
 import { useRouter } from "next/navigation";
 import { notify } from "@/components/ui/sonner";
-import { setPresentationData } from "@/store/slices/presentationGeneration";
+import { setPresentationData, type PresentationData } from "@/store/slices/presentationGeneration";
 import { clearHistory } from "@/store/slices/undoRedoSlice";
 import { applyPresentationThemeToElement } from "../utils/applyPresentationThemeDom";
 import { normalizeBackendAssetUrls } from "@/utils/api";
@@ -24,7 +24,10 @@ export const usePresentationData = (
   const dispatch = useDispatch();
   const router = useRouter();
 
-  const fetchUserSlides = useCallback(async (options?: { clearHistory?: boolean }) => {
+  const fetchUserSlides = useCallback(async (options?: {
+    clearHistory?: boolean;
+    accept?: (data: PresentationData) => boolean;
+  }) => {
     try {
       const data = await DashboardApi.getPresentation(presentationId, {
         cache: "no-store",
@@ -60,6 +63,7 @@ export const usePresentationData = (
           theme,
         };
 
+        if (options?.accept && !options.accept(themedData)) return;
         dispatch(setPresentationData(themedData));
         if (options?.clearHistory ?? true) {
           dispatch(clearHistory());

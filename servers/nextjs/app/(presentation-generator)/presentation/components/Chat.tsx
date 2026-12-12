@@ -60,7 +60,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LLM_PROVIDERS } from "@/utils/providerConstants";
 import type { AppDispatch, RootState } from "@/store/store";
 import {
   clearChatHtmlSelection,
@@ -71,7 +70,6 @@ import {
 
 import {
   editorQuickPrompts,
-  getSelectedTextModel,
   outlineEditorQuickPrompts,
   outlineQuickPromptGroups,
   outlineQuickPrompts,
@@ -498,14 +496,6 @@ const Chat = ({
   onBlankSlidePromptConsumed,
 }: ChatProps) => {
   const dispatch = useDispatch<AppDispatch>();
-  const llmConfig = useSelector(
-    (state: RootState) => state.userConfig.llm_config,
-  );
-  const selectedTextModel =
-    getSelectedTextModel(llmConfig)?.trim() ||
-    LLM_PROVIDERS[llmConfig.LLM || "nimi"]?.label ||
-    llmConfig.LLM ||
-    "AI model";
   const chatHtmlSelection = useSelector(
     (state: RootState) => state.presentationGeneration.chatHtmlSelection,
   );
@@ -525,6 +515,7 @@ const Chat = ({
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [hasLoadedInitialHistory, setHasLoadedInitialHistory] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [preparingMessage, setPreparingMessage] = useState(false);
   const [isFollowAgentEnabled, setIsFollowAgentEnabled] = useState(true);
   const [hasChatMutationStarted, setHasChatMutationStarted] = useState(false);
   const [activeAssistantMessageId, setActiveAssistantMessageId] = useState<
@@ -546,7 +537,7 @@ const Chat = ({
   const [applyingEditPreviewMessageId, setApplyingEditPreviewMessageId] =
     useState<string | null>(null);
   const disconnected = useWebWorkspace()?.ready === false;
-  const draftDisabled = inputDisabled || isSending || isHistoryLoading;
+  const draftDisabled = inputDisabled || preparingMessage || isSending || isHistoryLoading;
   const chatInputDisabled = draftDisabled || disconnected;
   const [expandedActivityByMessage, setExpandedActivityByMessage] = useState<
     Record<string, boolean>
@@ -1700,6 +1691,18 @@ const Chat = ({
       }
     }
 
+    if (onBeforeSend) {
+      setPreparingMessage(true);
+      try {
+        await onBeforeSend();
+      } catch (error) {
+        notify.error("Message not sent", error instanceof Error ? error.message : "Please save your edits and try again.");
+        return;
+      } finally {
+        setPreparingMessage(false);
+      }
+    }
+
     const selectionContext = chatHtmlSelection;
 
     const userMessage: ChatMessage = {
@@ -1776,7 +1779,6 @@ const Chat = ({
     abortControllerRef.current = streamAbortController;
 
     try {
-      await onBeforeSend?.();
       const response = await chatAdapter.streamMessage(
         {
           resourceId: activeResourceId,
@@ -2404,9 +2406,8 @@ const Chat = ({
                     <div className="flex min-h-[17px] items-center">
                       <p
                         className="min-w-0 max-w-full truncate text-xs font-bold leading-[normal] text-[#333333]"
-                        title={selectedTextModel}
                       >
-                        {selectedTextModel}
+                        Presenton Assistant
                       </p>
                     </div>
 

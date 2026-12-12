@@ -463,7 +463,7 @@ const OutlinePage: React.FC = () => {
                     {streamState.diagnosticStage && <details className="mt-2"><summary>Technical details</summary><code>{streamState.diagnosticStage}</code></details>}
                     <p className="mt-2">Your prompt and settings are saved. Choose Try again to generate a new outline.</p>
                     <div className="mt-4 flex gap-4">
-                      <button type="button" className="underline" onClick={() => getNimiShell()?.openModelDrawer('main')}>
+                      <button type="button" className="underline" onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}>
                         Choose writing model
                       </button>
                       {streamState.error && <button type="button" disabled={outlineControlsBusy || disconnected} onClick={handleRegenerateOutline} className="font-semibold underline">Try again</button>}

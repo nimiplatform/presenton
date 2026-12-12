@@ -272,13 +272,9 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
   // Pause while the chat assistant is mutating the deck: the assistant edits
   // slide.ui directly in the database, so a debounced autosave firing with the
   // pre-edit Redux state would overwrite (revert) the assistant's change.
-  const { isSaving } = useAutoSave({
+  const { isSaving, saveIssue, retrySave, beforeChatSend, acceptChatRefresh } = useAutoSave({
     debounceMs: 2000,
-    enabled:
-      !!presentationData &&
-      !isStreaming &&
-      !isChatSending &&
-      !isChatMutating,
+    chatPaused: isChatSending || isChatMutating,
   });
 
   // Custom hooks
@@ -573,7 +569,10 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
       );
     }
 
-    const updatedPresentation = await fetchUserSlides({ clearHistory: false });
+    const updatedPresentation = await fetchUserSlides({
+      clearHistory: false,
+      accept: acceptChatRefresh,
+    });
     if (updatedPresentation) {
       presentationDataRef.current = updatedPresentation;
     }
@@ -585,7 +584,7 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
         })
       );
     }
-  }, [dispatch, fetchUserSlides]);
+  }, [dispatch, fetchUserSlides, acceptChatRefresh]);
 
   const handleChatSendingStateChange = useCallback((sending: boolean) => {
     setIsChatSending(sending);
@@ -865,6 +864,16 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
         id="presentation-slides-wrapper"
         className="relative flex h-full flex-col overflow-hidden"
       >
+        {saveIssue && (
+          <div role="alert" className="bg-amber-50 px-4 py-2 text-sm text-amber-950">
+            {saveIssue === 'conflict'
+              ? 'The presentation changed on your PC. Your edits are still here. Copy them before reopening the latest version.'
+              : 'Your edits have not been saved. Keep this page open.'}{' '}
+            <button type="button" className="underline" disabled={!retrySave || isSaving} onClick={retrySave}>
+              {saveIssue === 'conflict' ? 'Check again' : 'Retry save'}
+            </button>
+          </div>
+        )}
         <PresentationHeader
           presentation_id={presentation_id}
           isPresentationSaving={isSaving}
@@ -1038,6 +1047,7 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
                 variant={isTemplateV2Presentation ? "template-v2" : "presentation"}
                 currentSlide={selectedSlide}
                 presentationData={presentationData}
+                onBeforeSend={beforeChatSend}
                 onPresentationChanged={handlePresentationChanged}
                 onChatSendingStateChange={handleChatSendingStateChange}
                 onChatMutationStateChange={handleChatMutationStateChange}

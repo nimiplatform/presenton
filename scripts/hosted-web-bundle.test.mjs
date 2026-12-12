@@ -5,8 +5,22 @@ import path from 'node:path';
 import test from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parse as parseYaml } from 'yaml';
+import { createEditorShellPlugin } from '../vite.web.config.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
+
+test('the shared development origin injects one Web shell and no Web runtime into Android', async () => {
+  const plugin = createEditorShellPlugin({ root: repoRoot, env: { NIMI_APP_CARRIER: 'web' } }, true);
+  await plugin.config({}, { command: 'serve', mode: 'development' });
+  const html = '<html><head></head><body></body></html>';
+  for (const originalUrl of ['/', '/presentation?id=example']) {
+    const web = plugin.transformIndexHtml(html, { originalUrl });
+    assert.equal(web.match(/\/__nimi\/shell\/dev\/shell\.js/g)?.length, 1);
+    assert.equal(web.match(/\/__nimi\/shell\/dev\/shell-preload\.js/g)?.length, 1);
+    assert.equal(web.match(/id="nimi-shell-bootstrap"/g)?.length, 1);
+  }
+  assert.equal(plugin.transformIndexHtml(html, { originalUrl: '/?presentonMobile=1' }), html);
+});
 
 function hasLocalNimiOverrides() {
   const workspaceYaml = path.join(repoRoot, 'pnpm-workspace.yaml');

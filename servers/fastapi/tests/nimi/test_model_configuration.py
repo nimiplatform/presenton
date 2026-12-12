@@ -41,3 +41,16 @@ def test_business_settings_reject_model_route_and_credentials(monkeypatch, tmp_p
         asyncio.run(save_settings({setting: 'must-not-be-stored'}))
     assert exc.value.status_code == 400
     assert not config.exists()
+
+
+def test_business_settings_preserve_stock_and_search_without_changing_models(monkeypatch, tmp_path):
+    config = tmp_path / 'settings.json'
+    monkeypatch.setenv('USER_CONFIG_PATH', str(config))
+    monkeypatch.setenv('IMAGE_PROVIDER', 'nimi')
+    monkeypatch.setenv('WEB_SEARCH_PROVIDER', 'searxng')
+    values = {'IMAGE_PROVIDER': 'pexels', 'WEB_SEARCH_PROVIDER': 'searxng'}
+    assert asyncio.run(save_settings(values)) == values
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(save_settings({'IMAGE_PROVIDER': 'custom-model'}))
+    assert exc.value.status_code == 400
+    assert 'custom-model' not in config.read_text()

@@ -47,6 +47,9 @@ export function SpaRouterProvider({ children }: { children: React.ReactNode }) {
       else window.location.assign(resolved.href);
       return;
     }
+    if (new URLSearchParams(window.location.search).get('presentonMobile') === '1') {
+      resolved.searchParams.set('presentonMobile', '1');
+    }
     const nextUrl = `${resolved.pathname}${resolved.search}${resolved.hash}`;
     if (replace) window.history.replaceState(null, '', nextUrl);
     else window.history.pushState(null, '', nextUrl);

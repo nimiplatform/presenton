@@ -11,5 +11,7 @@ export const WebWorkspaceContext = createContext<{
 export const useWebWorkspace = () => useContext(WebWorkspaceContext);
 
 export function webLanguage(): 'en' | 'zh' {
-  return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  const query = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lang');
+  const language = query && /^(zh|en)([-_]|$)/i.test(query) ? query : typeof navigator !== 'undefined' ? navigator.language : 'en';
+  return /^zh([-_]|$)/i.test(language) ? 'zh' : 'en';
 }
