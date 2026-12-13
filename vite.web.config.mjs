@@ -79,6 +79,8 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     root: webRoot,
+    // Next writes its desktop cache while the same workspace is open in the browser.
+    server: { watch: { ignored: [/(?:^|[\\/])\.next-build(?:[\\/]|$)/] } },
     publicDir: serve ? path.join(nextRoot, 'public') : false,
     css: {
       postcss: path.join(nextRoot, 'postcss.config.mjs'),
