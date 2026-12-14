@@ -1,3 +1,9 @@
+# Presenton 0.9.12 for Nimi
+
+- Choose a model in Nimi Center from the presentation editor.
+- Keep pending edits visible when reconnecting to the PC workspace.
+- Access the same presentations in the Web client with your Nimi account and PC.
+
 # 0.9.12-beta.1 — Upstream Presenton refresh, bilingual storefront & PC workspace provider
 
 - Syncs upstream Presenton (`presenton/presenton` `main` through `95964559`), bringing the two-stage template-first outline workflow, built-in template cloning into editable custom templates, refined editor motion/settings dialogs, and updated Next.js/export runtime dependencies.
