@@ -66,13 +66,13 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
   const [shell, setShell] = useState<NimiShellElement | null>(null);
   const [scope, setScope] = useState<NimiAppScope | null>(null);
   const [ready, setReady] = useState(false);
-  const [identitySignal, setIdentitySignal] = useState<AbortSignal | null>(null);
+  const [workspace, setWorkspace] = useState<MobileIdentityWorkspace | null>(null);
+  const identitySignal = workspace?.signal;
   const [viewKey, setViewKey] = useState<string | null>(null);
   const [delivery, setDelivery] = useState('');
   const [, update] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const workspaceRef = useRef<MobileIdentityWorkspace | null>(null);
   const closeBridgeRef = useRef<(() => void) | undefined>(undefined);
   const lastScopeRef = useRef<NimiAppScope | null>(null);
 
@@ -89,6 +89,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
 
     let mountedShell: NimiShellElement | null = null;
     let activeViewKey: string | null = null;
+    let activeWorkspace: MobileIdentityWorkspace | null = null;
     let bridgeController: AbortController | null = null;
 
     const closeWorkspace = () => {
@@ -97,7 +98,8 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       closeBridgeRef.current?.();
       closeBridgeRef.current = undefined;
       activeViewKey = null;
-      workspaceRef.current = null;
+      activeWorkspace = null;
+      setWorkspace(null);
       lastScopeRef.current = null;
       setDelivery('');
       store.dispatch({ type: 'webWorkspace/closed' });
@@ -116,7 +118,6 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
     const handleRevoked = () => {
       setScope(null);
       setReady(false);
-      setIdentitySignal(null);
       setViewKey(null);
       closeWorkspace();
     };
@@ -131,9 +132,8 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       if (revoked) {
         setScope(null);
         setReady(false);
-        setIdentitySignal(null);
         setViewKey(null);
-        if (activeViewKey !== null || closeBridgeRef.current || workspaceRef.current) {
+        if (activeViewKey !== null || closeBridgeRef.current || activeWorkspace) {
           closeWorkspace();
         }
         return;
@@ -152,7 +152,10 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
         closeWorkspace();
       }
 
-      setIdentitySignal(id.signal);
+      if (activeWorkspace?.signal !== id.signal) {
+        activeWorkspace = new MobileIdentityWorkspace(id.signal, () => update((n) => n + 1));
+        setWorkspace(activeWorkspace);
+      }
       setScope(nextScope);
       setReady(nextReady);
       setViewKey(nextViewKey);
@@ -181,13 +184,6 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       closeWorkspace();
     };
   }, []);
-
-  if (!identitySignal) {
-    workspaceRef.current = null;
-  } else if (!workspaceRef.current || workspaceRef.current.signal !== identitySignal) {
-    workspaceRef.current = new MobileIdentityWorkspace(identitySignal, () => update((n) => n + 1));
-  }
-  const workspace = workspaceRef.current;
 
   const choose = useCallback((accept: string, multiple: boolean) => {
     if (!inputRef.current) return;
