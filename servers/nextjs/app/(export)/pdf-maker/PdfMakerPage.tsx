@@ -165,7 +165,9 @@ const PresentationPage = ({ presentation_id }: PresentationPageProps) => {
 
   const fetchUserSlides = async () => {
     try {
-      const data = await DashboardApi.getPresentation(presentation_id);
+      const data = await DashboardApi.getPresentation(presentation_id, {
+        cache: "no-store",
+      });
       const normalizedData = normalizeBackendAssetUrls(data);
       dispatch(setPresentationData(normalizedData));
 

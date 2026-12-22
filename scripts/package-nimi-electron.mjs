@@ -12,7 +12,10 @@ const APP_EXECUTABLE_NAME = "presenton-shell";
 const APP_PRODUCT_NAME = "Presenton";
 // Source maps are optional debugging material, not executable dependencies.
 // Keep the Windows distribution below the release host's per-asset limit.
-const productionResource = source => !/\.(?:[cm]?js|css|ts)\.map$/u.test(source);
+const productionResource = source =>
+  !/\.(?:[cm]?js|css|ts)\.map$/u.test(source) &&
+  !/(?:^|[\\/])__pycache__(?:$|[\\/])/u.test(source) &&
+  !/\.pyc$/iu.test(source);
 function resolveWindowsResourceVersion(appVersion) {
   const semverPattern = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/u;
   if (typeof appVersion !== 'string' || !semverPattern.test(appVersion)) {
@@ -120,10 +123,10 @@ try {
   await installProductionDependencies(productionSourceRoot);
   const businessRoot = path.join(stagingRoot, 'presenton');
   await mkdir(path.join(businessRoot, 'servers/nextjs/.next-production'), { recursive: true });
-  for (const directory of ['assets', 'static', 'alembic', 'templates/assets']) await cp(path.join(appRoot, 'servers/fastapi', directory), path.join(businessRoot, 'servers/fastapi', directory), { recursive: true, dereference: true });
+  for (const directory of ['assets', 'static', 'alembic', 'templates/assets']) await cp(path.join(appRoot, 'servers/fastapi', directory), path.join(businessRoot, 'servers/fastapi', directory), { recursive: true, dereference: true, filter: productionResource });
   for (const directory of ['templates', 'presentation-export']) await cp(path.join(appRoot, directory), path.join(businessRoot, directory), { recursive: true, dereference: true, filter: productionResource });
   await cp(path.join(productionSourceRoot, 'node_modules'), path.join(businessRoot, 'node_modules'), { recursive: true, dereference: true, filter: productionResource });
-  await cp(path.join(appRoot, 'servers/fastapi/scripts'), path.join(businessRoot, 'servers/fastapi/scripts'), { recursive: true, dereference: true });
+  await cp(path.join(appRoot, 'servers/fastapi/scripts'), path.join(businessRoot, 'servers/fastapi/scripts'), { recursive: true, dereference: true, filter: productionResource });
   await copyFile(path.join(appRoot, 'LICENSE'), path.join(productionSourceRoot, 'LICENSE'));
   await copyFile(path.join(appRoot, 'NOTICE'), path.join(productionSourceRoot, 'NOTICE'));
 

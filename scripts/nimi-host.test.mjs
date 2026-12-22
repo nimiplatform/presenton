@@ -18,6 +18,8 @@ test('business helper environment excludes protected and provider credentials', 
     const env = helperEnvironment();
     for (const name of names) assert.equal(env[name], undefined);
     assert.equal(env.PYTHONIOENCODING, 'utf-8');
+    assert.equal(env.PYTHONUTF8, '1');
+    assert.equal(env.PYTHONDONTWRITEBYTECODE, '1');
   } finally { names.forEach((name, index) => { if (old[index] === undefined) delete process.env[name]; else process.env[name] = old[index]; }); }
 });
 

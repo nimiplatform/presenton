@@ -8,8 +8,18 @@ import {
   bundledExportPackageAvailable,
   runBundledPresentationExport,
 } from "@/lib/run-bundled-presentation-export";
+import {
+  ExportCoordinator,
+  isAbortError,
+  normalizeExportId,
+} from "@/lib/export-dedup";
 import { authStatusForRequest } from "@/lib/server-auth-role";
 import { canonicalExportDownloadUrl } from '@/lib/export-download-url';
+
+const presentationExportCoordinator = new ExportCoordinator<{
+  outPath: string;
+  downloadUrl: string;
+}>();
 
 function isValidFormat(value: unknown): value is BundledPresentationExportFormat {
   return value === "pdf" || value === "pptx";
@@ -19,6 +29,7 @@ async function readExportRequestBody(req: NextRequest): Promise<{
   format?: unknown;
   id?: unknown;
   title?: unknown;
+  exportId?: unknown;
 }> {
   const rawBody = await req.text();
   if (!rawBody.trim()) {
@@ -30,7 +41,7 @@ async function readExportRequestBody(req: NextRequest): Promise<{
     throw new Error("INVALID_BODY");
   }
 
-  return parsed as { format?: unknown; id?: unknown; title?: unknown };
+  return parsed as { format?: unknown; id?: unknown; title?: unknown; exportId?: unknown };
 }
 
 function buildExportDownloadUrl(outPath: string, appDataDirectory: string): string {
@@ -113,7 +124,8 @@ export async function POST(req: NextRequest) {
     throw error;
   }
 
-  const { format, id, title } = body;
+  const { format, id, title, exportId: bodyExportId } = body;
+  const exportId = normalizeExportId(bodyExportId ?? req.headers.get("x-export-id"));
   const state = requireBackendState(req.headers);
   const cookieHeader = `presenton_session=${state.key}`;
 
@@ -131,6 +143,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const presentationId = id.trim();
+  const exportTitle = typeof title === "string" ? title : undefined;
+
   try {
     if (!(await bundledExportPackageAvailable())) {
       throw new Error(
@@ -138,24 +153,60 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { path: unscopedOutPath } = await runBundledPresentationExport({
-      format,
-      presentationId: id.trim(),
-      title: typeof title === "string" ? title : undefined,
-      cookieHeader,
-    });
-    const outPath = await moveExportIntoOwnerDirectory(
-      unscopedOutPath,
-      auth.user_id,
-      state.dataDirectory
+    const exported = await presentationExportCoordinator.run(
+      {
+        workspaceKey: state.key,
+        userId: auth.user_id ?? "",
+        presentationId,
+        format,
+        title: exportTitle ?? "",
+        exportId,
+      },
+      async (jobSignal) => {
+        const { path: unscopedOutPath } = await runBundledPresentationExport({
+          format,
+          presentationId,
+          title: exportTitle,
+          cookieHeader,
+          signal: jobSignal,
+        });
+        jobSignal.throwIfAborted();
+        const outPath = await moveExportIntoOwnerDirectory(
+          unscopedOutPath,
+          auth.user_id,
+          state.dataDirectory
+        );
+        requireBackendState(req.headers);
+        return {
+          outPath,
+          downloadUrl: buildExportDownloadUrl(outPath, state.dataDirectory),
+        };
+      },
+      {
+        signal: req.signal,
+        verifyCompleted: async (result) => {
+          try {
+            const stats = await fs.stat(result.outPath);
+            return stats.isFile() && stats.size > 0;
+          } catch {
+            return false;
+          }
+        },
+      }
     );
     requireBackendState(req.headers);
 
     return NextResponse.json({
       success: true,
-      path: buildExportDownloadUrl(outPath, state.dataDirectory),
+      path: exported.downloadUrl,
     });
   } catch (e) {
+    if (req.signal.aborted || isAbortError(e)) {
+      return NextResponse.json(
+        { error: "Export cancelled because the client disconnected.", success: false },
+        { status: 499 }
+      );
+    }
     const message = e instanceof Error ? e.message : String(e);
     console.error(`[export-presentation:${format}]`, message);
     return NextResponse.json(

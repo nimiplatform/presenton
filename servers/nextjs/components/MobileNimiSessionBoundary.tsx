@@ -8,8 +8,15 @@ import {
   type NimiAppScope,
   type NimiShellBootstrap,
   type NimiShellElement,
+  type NimiShellEvents,
   type NimiShellRemoteAccessConfig,
 } from '@nimiplatform/app-shell/mobile';
+import {
+  INITIAL_NIMI_SESSION_LIFECYCLE_STATE,
+  reduceNimiSessionLifecycle,
+  type NimiSessionLifecycleEvent,
+  type NimiSessionLifecycleState,
+} from '@/lib/nimi-session-lifecycle';
 import { installTunnelPathBridge, readWorkspaceExport } from '@/lib/web-workspace';
 import { WebWorkspaceContext } from '@/lib/web-workspace-context';
 import { bindMobileWorkspace } from '@/lib/mobile-workspace-client';
@@ -52,15 +59,6 @@ function ensureMobileBootstrap({ bootstrap }: ParsedMobileConfig): void {
   (document.head ?? document.documentElement).appendChild(script);
 }
 
-const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-]);
-
 // @nimi-authority: rule.nimi.platform.ui-design-system.android-app-session
 export default function MobileNimiSessionBoundary({ children }: { children: ReactNode }) {
   const [shell, setShell] = useState<NimiShellElement | null>(null);
@@ -69,6 +67,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
   const [workspace, setWorkspace] = useState<MobileIdentityWorkspace | null>(null);
   const identitySignal = workspace?.signal;
   const [viewKey, setViewKey] = useState<string | null>(null);
+  const [workspaceTarget, setWorkspaceTarget] = useState<string | null>(null);
   const [delivery, setDelivery] = useState('');
   const [, update] = useState(0);
 
@@ -91,74 +90,105 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
     let activeViewKey: string | null = null;
     let activeWorkspace: MobileIdentityWorkspace | null = null;
     let bridgeController: AbortController | null = null;
+    let lifecycle: NimiSessionLifecycleState = INITIAL_NIMI_SESSION_LIFECYCLE_STATE;
 
-    const closeWorkspace = () => {
+    const teardownBridge = () => {
       bridgeController?.abort();
       bridgeController = null;
       closeBridgeRef.current?.();
       closeBridgeRef.current = undefined;
+    };
+
+    const closeWorkspace = () => {
+      teardownBridge();
       activeViewKey = null;
       activeWorkspace = null;
       setWorkspace(null);
+      setWorkspaceTarget(null);
       lastScopeRef.current = null;
       setDelivery('');
       store.dispatch({ type: 'webWorkspace/closed' });
     };
 
-    const ensureBridge = (nextViewKey: string) => {
-      if (activeViewKey === nextViewKey && closeBridgeRef.current) return;
-      if (activeViewKey !== null || closeBridgeRef.current) {
+    const ensureBridge = (nextViewKey: string, clearPrivateState: boolean) => {
+      if (activeViewKey === nextViewKey && closeBridgeRef.current && !clearPrivateState) return;
+      if (clearPrivateState) {
         closeWorkspace();
+      } else {
+        teardownBridge();
       }
       activeViewKey = nextViewKey;
       bridgeController = new AbortController();
       closeBridgeRef.current = installTunnelPathBridge(bridgeController.signal, location.origin);
     };
 
-    const handleRevoked = () => {
-      setScope(null);
-      setReady(false);
-      setViewKey(null);
-      closeWorkspace();
-    };
+    const applyEvent = (event: NimiSessionLifecycleEvent) => {
+      const transition = reduceNimiSessionLifecycle(lifecycle, event, 'mobile');
+      lifecycle = transition.state;
+      const { viewKey: nextViewKey, scope: nextScope, ready: nextReady } = transition.state;
+      const snap = event.snapshot;
 
-    const sync = () => {
-      if (!mountedShell) return;
-      const snap = mountedShell.snapshot;
-      const revoked = snap.pendingRevocation
-        || REVOCATION_REASON_CODES.has(snap.issue?.reasonCode ?? '')
-        || snap.identity.status !== 'signed-in'
-        || snap.runtime.status === 'unavailable';
-      if (revoked) {
+      if (!nextViewKey || snap.identity.status !== 'signed-in') {
         setScope(null);
         setReady(false);
         setViewKey(null);
-        if (activeViewKey !== null || closeBridgeRef.current || activeWorkspace) {
+        if (transition.clearPrivateState || activeViewKey !== null || closeBridgeRef.current || activeWorkspace) {
           closeWorkspace();
         }
         return;
       }
 
+      ensureBridge(nextViewKey, transition.clearPrivateState);
+
       const id = snap.identity;
-      const nextScope = snap.runtime.status === 'connected' ? (mountedShell.scope ?? snap.runtime.scope) : null;
-      const nextReady = snap.runtime.status === 'connected' && Boolean(nextScope);
-      const nextViewKey = nextReady
-        ? id.viewKey
-        : (activeViewKey === id.viewKey ? activeViewKey : null);
-
-      if (nextViewKey) {
-        ensureBridge(nextViewKey);
-      } else if (activeViewKey !== null || closeBridgeRef.current) {
-        closeWorkspace();
-      }
-
       if (activeWorkspace?.signal !== id.signal) {
         activeWorkspace = new MobileIdentityWorkspace(id.signal, () => update((n) => n + 1));
         setWorkspace(activeWorkspace);
       }
+      if (nextReady) {
+        setWorkspaceTarget(`${id.viewKey}:${snap.runtime.displayName ?? ''}`);
+      }
       setScope(nextScope);
       setReady(nextReady);
       setViewKey(nextViewKey);
+    };
+
+    const onReady = (ev: NimiShellEvents['nimi:ready']) => {
+      if (!mountedShell) return;
+      applyEvent({
+        type: 'ready',
+        snapshot: ev.detail?.snapshot ?? mountedShell.snapshot,
+        shellScope: mountedShell.scope,
+      });
+    };
+
+    const onStateChange = (ev: NimiShellEvents['nimi:state-change']) => {
+      if (!mountedShell) return;
+      applyEvent({
+        type: 'state-change',
+        snapshot: ev.detail?.snapshot ?? mountedShell.snapshot,
+        shellScope: mountedShell.scope,
+      });
+    };
+
+    const onScopeChange = (ev: NimiShellEvents['nimi:scope-change']) => {
+      if (!mountedShell) return;
+      applyEvent({
+        type: 'scope-change',
+        snapshot: mountedShell.snapshot,
+        shellScope: mountedShell.scope,
+        detail: ev.detail,
+      });
+    };
+
+    const onRevoked = (ev: NimiShellEvents['nimi:revoked']) => {
+      if (!mountedShell) return;
+      applyEvent({
+        type: 'revoked',
+        snapshot: mountedShell.snapshot,
+        shellScope: mountedShell.scope,
+        reasonCode: ev.detail?.reasonCode,
+      });
     };
 
     void waitForNimiShell({ signal: controller.signal }).then((el) => {
@@ -166,20 +196,24 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       mountedShell = el;
       el.attachSession(session, { autoStart: true });
       setShell(el);
-      el.addEventListener('nimi:ready', sync);
-      el.addEventListener('nimi:state-change', sync);
-      el.addEventListener('nimi:scope-change', sync);
-      el.addEventListener('nimi:revoked', handleRevoked);
-      sync();
+      el.addEventListener('nimi:ready', onReady);
+      el.addEventListener('nimi:state-change', onStateChange);
+      el.addEventListener('nimi:scope-change', onScopeChange);
+      el.addEventListener('nimi:revoked', onRevoked);
+      applyEvent({
+        type: 'init',
+        snapshot: el.snapshot,
+        shellScope: el.scope,
+      });
     }).catch(() => undefined);
 
     return () => {
       controller.abort();
       if (mountedShell) {
-        mountedShell.removeEventListener('nimi:ready', sync);
-        mountedShell.removeEventListener('nimi:state-change', sync);
-        mountedShell.removeEventListener('nimi:scope-change', sync);
-        mountedShell.removeEventListener('nimi:revoked', handleRevoked);
+        mountedShell.removeEventListener('nimi:ready', onReady);
+        mountedShell.removeEventListener('nimi:state-change', onStateChange);
+        mountedShell.removeEventListener('nimi:scope-change', onScopeChange);
+        mountedShell.removeEventListener('nimi:revoked', onRevoked);
       }
       closeWorkspace();
     };
@@ -215,7 +249,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
     if (!scope || !workspace || !viewKey) return;
     const control = new AbortController();
     const signal = AbortSignal.any([scope.signal, control.signal]);
-    workspace.bind(viewKey);
+    workspace.bind(workspaceTarget || viewKey);
 
     if (lastScopeRef.current && lastScopeRef.current !== scope) {
       const currentRoute = pathname + (params.size ? '?' + params.toString() : '');
@@ -236,7 +270,7 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       control.abort();
       unbind();
     };
-  }, [scope, workspace, viewKey, choose, save, pathname, params, router]);
+  }, [scope, workspace, viewKey, workspaceTarget, choose, save, pathname, params, router]);
 
   useEffect(() => {
     if (!workspace || !ready) return;
@@ -267,17 +301,12 @@ export default function MobileNimiSessionBoundary({ children }: { children: Reac
       )}
       {delivery && <p role="status" className="break-words border-b p-3 text-sm">{delivery}</p>}
       <WebWorkspaceContext.Provider value={{ scope, ready, shell }}>
-        {!ready && viewKey && (
-          <p role="status" className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-950">
-            Reconnecting to your PC Presenton workspace. Changes stay in this editor. Wait for reconnection before starting a new generation.
-          </p>
-        )}
         {shell && viewKey && workspace ? (
           <div key={viewKey} className="min-h-0 w-full flex-1">
             {children}
           </div>
         ) : (
-          <p className="p-6" role="status">Connecting to your PC presentations…</p>
+          <main className="min-h-0 w-full flex-1 bg-white" />
         )}
       </WebWorkspaceContext.Provider>
     </div>

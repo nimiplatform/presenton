@@ -182,4 +182,25 @@ test("assistant pauses preserve offline edits and conflicts until a real write o
   await show(true);
   await tick(2000);
   assert.equal(write.mock.callCount(), 3);
+
+  // Exporting before the 2s debounce fires flushes edited slides first.
+  await editSlide("edited just before export");
+  assert.equal(remote.slides[0].ui.title, "assistant edit");
+  await act(async () => { await editor.beforeExport(); });
+  assert.equal(write.mock.callCount(), 4);
+  assert.equal(remote.slides[0].ui.title, "edited just before export");
+
+  // Disconnected editor refuses to export until the PC reconnects.
+  await show(false);
+  await assert.rejects(editor.beforeExport(), /PC workspace connection/);
+
+  // Reconnect with a conflicting PC edit refuses to export stale/conflicting slides.
+  await editSlide("local unsaved edit");
+  remote = { ...remote, slides: [{ ...remote.slides[0], ui: { title: "pc conflicting edit" } }] };
+  await show(true);
+  await act(async () => {
+    await assert.rejects(editor.beforeExport(), /conflict/i);
+  });
+  assert.equal(editor.saveIssue, "conflict");
+  assert.equal(write.mock.callCount(), 4);
 });

@@ -44,9 +44,9 @@
     "@capacitor/browser": "8.0.5",
     "@capacitor/core": "8.6.0",
     "@llamaindex/liteparse": "^1.5.2",
-    "@nimiplatform/app-shell": "^0.26.0",
-    "@nimiplatform/kit": "^0.26.0",
-    "@nimiplatform/sdk": "^0.26.0",
+    "@nimiplatform/app-shell": "^0.27.0",
+    "@nimiplatform/kit": "^0.27.0",
+    "@nimiplatform/sdk": "^0.27.0",
     "sharp": "^0.35.5"
   },
   "engines": {
@@ -57,12 +57,12 @@
   "devDependencies": {
     "@capacitor/cli": "8.6.0",
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.17.0",
-    "@nimiplatform/nimi-coding": "0.7.1",
+    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/nimi-coding": "^0.7.1",
     "@puppeteer/browsers": "^3.0.3",
     "@types/node": "^24.19.2",
     "@vitejs/plugin-react": "^6.2.1",
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

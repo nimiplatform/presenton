@@ -57,6 +57,8 @@ import { sanitizeAnalyticsError } from "@/utils/analytics";
 import { v4 as uuidv4 } from "uuid";
 import StreamingGenerationMetrics from "./StreamingGenerationMetrics";
 import { isMobileWorkspace, saveMobilePresentation } from '@/lib/mobile-workspace-client';
+import { submitPresentationExport } from "@/lib/presentation-export-client";
+import { isAbortError } from "@/lib/export-dedup";
 import { PresentationGenerationApi } from "../../services/api/presentation-generation";
 
 const MAX_EXPORT_TITLE_LENGTH = 40;
@@ -100,18 +102,24 @@ const PresentationHeader = ({
   isPresentationSaving,
   currentSlide,
   generationMode = "standard",
+  onBeforeExport,
 
 }: {
   presentation_id: string;
   isPresentationSaving: boolean;
   currentSlide?: number;
   generationMode?: "standard" | "smart";
+  onBeforeExport?: () => Promise<void>;
 }) => {
   const [open, setOpen] = useState(false);
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const router = useRouter();
-  const disconnected = useWebWorkspace()?.ready === false;
+  const webWorkspace = useWebWorkspace();
+  const scope = webWorkspace?.scope ?? null;
+  const disconnected = webWorkspace?.ready === false;
   const [isExporting, setIsExporting] = useState(false);
+  const exportInFlightRef = useRef(false);
+  const exportAbortRef = useRef<AbortController | null>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
@@ -209,6 +217,19 @@ const PresentationHeader = ({
     titleBlurIntentRef.current = "cancel";
   };
 
+  useEffect(() => {
+    if (disconnected) {
+      setOpen(false);
+      exportAbortRef.current?.abort();
+    }
+  }, [disconnected]);
+
+  useEffect(() => {
+    return () => {
+      exportAbortRef.current?.abort();
+    };
+  }, []);
+
   const exportViaIpc = async (
     format: "pptx" | "pdf",
     title: string
@@ -226,168 +247,104 @@ const PresentationHeader = ({
     }
   };
 
-  const handleExportPptx = async () => {
-    if (isStreaming) return;
+  const runExport = async (format: "pptx" | "pdf") => {
+    if (isStreaming || exportInFlightRef.current || disconnected) return;
+    if (webWorkspace && (!scope || scope.signal.aborted)) return;
 
     const exportId = uuidv4();
     const exportStartedAt = Date.now();
     const exportRuntime = window.electron?.exportPresentation
       ? "electron"
       : "browser_api";
+    const formatLabel = format.toUpperCase();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+    const requestSignal = scope
+      ? AbortSignal.any([controller.signal, scope.signal])
+      : controller.signal;
+    exportInFlightRef.current = true;
     let exportToastId: string | number | undefined;
     try {
       exportToastId = notify.loading(
-        "Exporting PPTX",
+        `Exporting ${formatLabel}`,
         "Your presentation is being exported. This may take a moment."
       );
       setIsExporting(true);
       await trackExportLifecycle(
         MixpanelEvent.Presentation_Export_Started,
-        "pptx",
+        format,
         exportRuntime,
         exportId,
         exportStartedAt
       );
-      const safePptxFileName = buildSafeExportFileName(
+      const safeFileName = buildSafeExportFileName(
         presentationData?.title,
-        "pptx"
+        format
       );
-      const safePptxTitle = safePptxFileName.replace(/\.pptx$/i, "");
+      const safeTitle = safeFileName.replace(/\.(pptx|pdf)$/i, "");
       if (exportRuntime === "electron") {
-        await exportViaIpc("pptx", safePptxTitle);
+        if (onBeforeExport) await onBeforeExport();
+        if (requestSignal.aborted) {
+          throw Object.assign(new Error("The PC connection ended during export."), { name: "AbortError" });
+        }
+        await exportViaIpc(format, safeTitle);
       } else {
-        const response = await fetch("/api/export-presentation", {
-          method: "POST",
-          body: JSON.stringify({
-            format: "pptx",
-            id: presentation_id,
-            title: safePptxTitle,
-          }),
+        const exportPath = await submitPresentationExport({
+          format,
+          presentationId: presentation_id,
+          title: safeTitle,
+          exportId,
+          signal: requestSignal,
+          onBeforeExport,
         });
-
-        if (!response.ok) {
-          throw new Error("Failed to export PPTX");
-        }
-
-        const { path: pptxPath } = await response.json();
-        if (!pptxPath) {
-          throw new Error("No path returned from export");
-        }
-
-        await downloadLink(pptxPath, safePptxFileName);
+        await downloadLink(exportPath, safeFileName, requestSignal);
       }
       await trackExportLifecycle(
         MixpanelEvent.Presentation_Export_Completed,
-        "pptx",
+        format,
         exportRuntime,
         exportId,
         exportStartedAt
       );
       notify.success(
         "Export complete",
-        isMobileWorkspace() ? "Your PPTX was saved to the location you selected." : "Your PPTX is ready. The browser download has started.",
+        isMobileWorkspace()
+          ? `Your ${formatLabel} was saved to the location you selected.`
+          : `Your ${formatLabel} is ready. The browser download has started.`,
         { id: exportToastId }
       );
     } catch (error) {
       console.error("Export failed:", error);
       await trackExportLifecycle(
         MixpanelEvent.Presentation_Export_Failed,
-        "pptx",
+        format,
         exportRuntime,
         exportId,
         exportStartedAt,
         error
       );
+      const description =
+        requestSignal.aborted || isAbortError(error)
+          ? "The connection to your PC ended during export. Wait for reconnection, then export again."
+          : error instanceof Error && error.message
+            ? error.message
+            : "We are having trouble exporting your presentation. Please try again.";
       notify.error(
         "Export failed",
-        "We are having trouble exporting your presentation. Please try again.",
+        description,
         exportToastId !== undefined ? { id: exportToastId } : undefined
       );
     } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const handleExportPdf = async () => {
-    if (isStreaming) return;
-
-    const exportId = uuidv4();
-    const exportStartedAt = Date.now();
-    const exportRuntime = window.electron?.exportPresentation
-      ? "electron"
-      : "browser_api";
-    let exportToastId: string | number | undefined;
-    try {
-      exportToastId = notify.loading(
-        "Exporting PDF",
-        "Your presentation is being exported. This may take a moment."
-      );
-      setIsExporting(true);
-      await trackExportLifecycle(
-        MixpanelEvent.Presentation_Export_Started,
-        "pdf",
-        exportRuntime,
-        exportId,
-        exportStartedAt
-      );
-      const safePdfFileName = buildSafeExportFileName(
-        presentationData?.title,
-        "pdf"
-      );
-      const safePdfTitle = safePdfFileName.replace(/\.pdf$/i, "");
-      if (exportRuntime === "electron") {
-        await exportViaIpc("pdf", safePdfTitle);
-      } else {
-        const response = await fetch("/api/export-presentation", {
-          method: "POST",
-          body: JSON.stringify({
-            format: "pdf",
-            id: presentation_id,
-            title: safePdfTitle,
-          }),
-        });
-
-        if (response.ok) {
-          const { path: pdfPath } = await response.json();
-          if (!pdfPath) {
-            throw new Error("No path returned from export");
-          }
-          await downloadLink(pdfPath, safePdfFileName);
-        } else {
-          throw new Error("Failed to export PDF");
-        }
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null;
       }
-      await trackExportLifecycle(
-        MixpanelEvent.Presentation_Export_Completed,
-        "pdf",
-        exportRuntime,
-        exportId,
-        exportStartedAt
-      );
-      notify.success(
-        "Export complete",
-        isMobileWorkspace() ? "Your PDF was saved to the location you selected." : "Your PDF is ready. The browser download has started.",
-        { id: exportToastId }
-      );
-    } catch (error) {
-      console.error(error);
-      await trackExportLifecycle(
-        MixpanelEvent.Presentation_Export_Failed,
-        "pdf",
-        exportRuntime,
-        exportId,
-        exportStartedAt,
-        error
-      );
-      notify.error(
-        "Export failed",
-        "We are having trouble exporting your presentation. Please try again.",
-        exportToastId !== undefined ? { id: exportToastId } : undefined
-      );
-    } finally {
+      exportInFlightRef.current = false;
       setIsExporting(false);
     }
   };
+
+  const handleExportPptx = () => runExport("pptx");
+  const handleExportPdf = () => runExport("pdf");
   const handleReGenerate = async () => {
     if (!canRegenerate) return;
     setIsRegenerating(true);
@@ -426,11 +383,12 @@ const PresentationHeader = ({
       setIsRegenerating(false);
     }
   };
-  const downloadLink = async (path: string, fileName: string) => {
+  const downloadLink = async (path: string, fileName: string, signal?: AbortSignal) => {
     if (isMobileWorkspace()) { await saveMobilePresentation(path, fileName); return; }
-    const response = await fetch(path);
+    const response = await fetch(path, { signal });
     if (!response.ok) throw new Error('The exported file could not be transferred from the PC.');
     const blob = await response.blob();
+    if (signal?.aborted) throw Object.assign(new Error('The PC connection ended during export.'), { name: 'AbortError' });
     if (!blob.size) throw new Error('The exported file is empty.');
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -484,8 +442,9 @@ const PresentationHeader = ({
       <div className="my-[18px] h-[1px] bg-[#E8E8E8]" />
       <div className="space-y-3">
         <Button
+          disabled={disconnected || isExporting || isStreaming === true}
           onClick={() => {
-            handleExportPdf();
+            void handleExportPdf();
             setOpen(false);
           }}
           variant="ghost"
@@ -496,8 +455,9 @@ const PresentationHeader = ({
           <ArrowUpRight className="w-3.5 h-3.5" />
         </Button>
         <Button
+          disabled={disconnected || isExporting || isStreaming === true}
           onClick={() => {
-            handleExportPptx();
+            void handleExportPptx();
             setOpen(false);
           }}
           variant="ghost"

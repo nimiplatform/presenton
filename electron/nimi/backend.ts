@@ -28,7 +28,7 @@ export async function availablePort(): Promise<number> {
 }
 
 export function helperEnvironment(): Record<string, string> {
-  const env: Record<string, string> = { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', NEXT_TELEMETRY_DISABLED: '1', MEM0_TELEMETRY: 'false' };
+  const env: Record<string, string> = { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1', NEXT_TELEMETRY_DISABLED: '1', MEM0_TELEMETRY: 'false' };
   for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LANG']) {
     if (process.env[key]) env[key] = process.env[key]!;
   }
@@ -124,7 +124,7 @@ export class PresentonBackend {
       if (exportExecutable && (!exportExecutable.startsWith(browserRoot + path.sep) || !existsSync(exportExecutable))) throw new Error('Presenton export browser is incomplete; run pnpm setup:export');
       const python = this.options.production ? path.join(this.options.appRoot, 'resources', 'presenton-worker', process.platform === 'win32' ? 'presenton-worker.exe' : 'presenton-worker')
         : path.join(backendRoot, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-      const args = this.options.production ? [String(port)] : ['nimi_worker.py', String(port)];
+      const args = this.options.production ? [String(port)] : ['-B', '-X', 'utf8', 'nimi_worker.py', String(port)];
       const child = spawn(python, args, {
         cwd: backendRoot, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true,
         env: {

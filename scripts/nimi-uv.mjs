@@ -21,6 +21,9 @@ if (probe.error?.code === 'ENOENT') {
 } else if (probe.error || probe.status !== 0) {
   throw probe.error || new Error('uv version check failed');
 }
-const result = spawnSync(executable, process.argv.slice(2), { stdio: 'inherit' });
+const result = spawnSync(executable, process.argv.slice(2), {
+  stdio: 'inherit',
+  env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1' },
+});
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

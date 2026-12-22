@@ -47,9 +47,15 @@ export const useAutoSave = ({
     const wasHydratingRef = useRef(false);
     const checkServerRef = useRef(false);
     const [saveIssue, setSaveIssue] = useState<'conflict' | 'failed' | null>(null);
+    const saveIssueRef = useRef<'conflict' | 'failed' | null>(null);
+    const updateSaveIssue = useCallback((next: 'conflict' | 'failed' | null) => {
+        saveIssueRef.current = next;
+        setSaveIssue(next);
+    }, []);
     const pendingSaveRef = useRef(false);
     const saveLatestRef = useRef<() => Promise<void>>(async () => undefined);
     const isSavingRef = useRef(false);
+    const activeSavePromiseRef = useRef<Promise<void> | null>(null);
     const [isSaving, setIsSaving] = useState<boolean>(false);
 
     const disconnected = useWebWorkspace()?.ready === false;
@@ -68,7 +74,7 @@ export const useAutoSave = ({
     }, [presentationData, autoSavePaused]);
 
     const saveLatest = useCallback(async () => {
-        const data = latestDataRef.current;
+        const data = store.getState().presentationGeneration.presentationData ?? latestDataRef.current;
         if (!data || autoSavePausedRef.current) return;
         if (isSavingRef.current) {
             pendingSaveRef.current = true;
@@ -90,90 +96,105 @@ export const useAutoSave = ({
             changes.changedSlides.length === 0
         ) return;
 
-        try {
-            isSavingRef.current = true;
-            setIsSaving(true);
-            if (checkServerRef.current) {
-                const remote = await DashboardApi.getPresentation(data.id, { cache: 'no-store' });
-                if (stale()) return;
-                const confirmed = reconcileAutoSave(acknowledged, data, normalizeBackendAssetUrls(remote));
-                if (!confirmed) {
-                    setSaveIssue('conflict');
-                    return;
-                }
-                checkServerRef.current = false;
-                acknowledged = confirmed;
-                acknowledgedDataRef.current = confirmed;
-                changes = getAutoSaveChanges(confirmed, data);
-            }
-
-            if (changes.structuralChange) {
-                // Serialize once after the debounce window. The API accepts the
-                // serialized body and avoids a second whole-deck stringify.
-                await PresentationGenerationApi.updatePresentationContent(
-                    JSON.stringify(createPresentationUpdatePayload(data))
-                );
-                if (stale()) return;
-                acknowledgedDataRef.current = createAutoSaveSnapshot(data);
-            } else {
-                let firstError: unknown = null;
-                const nextAcknowledged: AutoSaveSnapshot = {
-                    ...acknowledged,
-                    slideFingerprints: { ...acknowledged.slideFingerprints },
-                };
-
-                if (changes.metadataChanged) {
-                    try {
-                        await PresentationGenerationApi.updatePresentationContent({
-                            id: data.id,
-                            title: data.title,
-                        });
-                        if (stale()) return;
-                        nextAcknowledged.metadataFingerprint = fingerprintValue({
-                            title: data.title,
-                        });
-                        acknowledgedDataRef.current = nextAcknowledged;
-                    } catch (error) {
-                        firstError = error;
-                    }
-                }
-
-                for (const slide of changes.changedSlides) {
+        const initialAcknowledged = acknowledged;
+        const initialChanges = changes;
+        isSavingRef.current = true;
+        setIsSaving(true);
+        const executeSave = async () => {
+            let currentAcknowledged = initialAcknowledged;
+            let currentChanges = initialChanges;
+            try {
+                if (checkServerRef.current) {
+                    const remote = await DashboardApi.getPresentation(data.id, { cache: 'no-store' });
                     if (stale()) return;
-                    try {
-                        await PresentationGenerationApi.updatePresentationSlide(
-                            slide as Slide
-                        );
-                        if (stale()) return;
-                        nextAcknowledged.slideFingerprints[slide.id] =
-                            fingerprintValue(slide);
-                        acknowledgedDataRef.current = nextAcknowledged;
-                    } catch (error) {
-                        firstError ??= error;
+                    const confirmed = reconcileAutoSave(currentAcknowledged, data, normalizeBackendAssetUrls(remote));
+                    if (!confirmed) {
+                        updateSaveIssue('conflict');
+                        return;
                     }
+                    checkServerRef.current = false;
+                    currentAcknowledged = confirmed;
+                    acknowledgedDataRef.current = confirmed;
+                    currentChanges = getAutoSaveChanges(confirmed, data);
                 }
 
-                if (firstError) throw firstError;
-                acknowledgedDataRef.current = createAutoSaveSnapshot(data);
+                if (currentChanges.structuralChange) {
+                    // Serialize once after the debounce window. The API accepts the
+                    // serialized body and avoids a second whole-deck stringify.
+                    await PresentationGenerationApi.updatePresentationContent(
+                        JSON.stringify(createPresentationUpdatePayload(data))
+                    );
+                    if (stale()) return;
+                    acknowledgedDataRef.current = createAutoSaveSnapshot(data);
+                } else {
+                    let firstError: unknown = null;
+                    const nextAcknowledged: AutoSaveSnapshot = {
+                        ...currentAcknowledged,
+                        slideFingerprints: { ...currentAcknowledged.slideFingerprints },
+                    };
+
+                    if (currentChanges.metadataChanged) {
+                        try {
+                            await PresentationGenerationApi.updatePresentationContent({
+                                id: data.id,
+                                title: data.title,
+                            });
+                            if (stale()) return;
+                            nextAcknowledged.metadataFingerprint = fingerprintValue({
+                                title: data.title,
+                            });
+                            acknowledgedDataRef.current = nextAcknowledged;
+                        } catch (error) {
+                            firstError = error;
+                        }
+                    }
+
+                    for (const slide of currentChanges.changedSlides) {
+                        if (stale()) return;
+                        try {
+                            await PresentationGenerationApi.updatePresentationSlide(
+                                slide as Slide
+                            );
+                            if (stale()) return;
+                            nextAcknowledged.slideFingerprints[slide.id] =
+                                fingerprintValue(slide);
+                            acknowledgedDataRef.current = nextAcknowledged;
+                        } catch (error) {
+                            firstError ??= error;
+                        }
+                    }
+
+                    if (firstError) throw firstError;
+                    acknowledgedDataRef.current = createAutoSaveSnapshot(data);
+                }
+
+                updateSaveIssue(null);
+            } catch (error) {
+                if (stale()) return;
+                updateSaveIssue('failed');
+                console.error('Auto-save failed:', error);
+            } finally {
+                isSavingRef.current = false;
+                setIsSaving(false);
+
+                if (pendingSaveRef.current && !autoSavePausedRef.current && latestDataRef.current) {
+                    pendingSaveRef.current = false;
+                    saveTimeoutRef.current = setTimeout(() => {
+                        void saveLatestRef.current();
+                    }, 250);
+                }
             }
-
-            setSaveIssue(null);
-        } catch (error) {
-            if (stale()) return;
-            setSaveIssue('failed');
-            console.error('Auto-save failed:', error);
+        };
+        const run = executeSave();
+        activeSavePromiseRef.current = run;
+        try {
+            await run;
         } finally {
-            isSavingRef.current = false;
-            setIsSaving(false);
-
-            if (pendingSaveRef.current && !autoSavePausedRef.current && latestDataRef.current) {
-                pendingSaveRef.current = false;
-                saveTimeoutRef.current = setTimeout(() => {
-                    void saveLatestRef.current();
-                }, 250);
+            if (activeSavePromiseRef.current === run) {
+                activeSavePromiseRef.current = null;
             }
         }
-    }, []);
+    }, [store, updateSaveIssue]);
 
     useEffect(() => {
         saveLatestRef.current = saveLatest;
@@ -197,6 +218,41 @@ export const useAutoSave = ({
         }
     }, [saveLatest, saveIssue, store]);
 
+    const beforeExport = useCallback(async () => {
+        // Export renders slides from the PC backend. Confirm all pending edits before starting.
+        const hasConflict = () => saveIssueRef.current === 'conflict';
+        if (autoSavePausedRef.current) {
+            throw new Error('Wait for the PC workspace connection before exporting.');
+        }
+        if (hasConflict()) {
+            throw new Error('Resolve the presentation conflict before exporting.');
+        }
+        const started = epoch.current;
+        if (saveTimeoutRef.current) {
+            clearTimeout(saveTimeoutRef.current);
+            saveTimeoutRef.current = null;
+        }
+        if (activeSavePromiseRef.current) {
+            await activeSavePromiseRef.current;
+        }
+        if (saveTimeoutRef.current) {
+            clearTimeout(saveTimeoutRef.current);
+            saveTimeoutRef.current = null;
+        }
+        if (started !== epoch.current || autoSavePausedRef.current) {
+            throw new Error('Wait for the presentation to finish saving before exporting.');
+        }
+        await saveLatest();
+        if (hasConflict()) {
+            throw new Error('Resolve the presentation conflict before exporting.');
+        }
+        const draft = store.getState().presentationGeneration.presentationData;
+        const confirmed = acknowledgedDataRef.current;
+        if (started !== epoch.current || !draft || !confirmed || hasChanges(confirmed, draft)) {
+            throw new Error('Your latest slide edits have not been saved. Retry saving before exporting.');
+        }
+    }, [saveLatest, store]);
+
     const acceptChatRefresh = useCallback((remote: PresentationData) => {
         const draft = store.getState().presentationGeneration.presentationData;
         const confirmed = acknowledgedDataRef.current;
@@ -209,9 +265,9 @@ export const useAutoSave = ({
             return false;
         }
         acknowledgedDataRef.current = server;
-        setSaveIssue(null);
+        updateSaveIssue(null);
         return true;
-    }, [store]);
+    }, [store, updateSaveIssue]);
 
     // Effect to trigger auto-save when presentation data changes
     useEffect(() => {
@@ -223,7 +279,7 @@ export const useAutoSave = ({
             acknowledgedDataRef.current = createAutoSaveSnapshot(presentationData);
             wasHydratingRef.current = hydrating;
             pendingSaveRef.current = false;
-            setSaveIssue(null);
+            updateSaveIssue(null);
         }
         if (hydrating) return;
         dispatch(addToHistory({ slides: presentationData.slides, actionType: "AUTO_SAVE" }));
@@ -241,7 +297,8 @@ export const useAutoSave = ({
         autoSavePaused,
         debounceMs,
         dispatch,
+        updateSaveIssue,
     ]);
     
-    return { isSaving, saveIssue, retrySave: autoSavePaused ? undefined : saveLatest, beforeChatSend, acceptChatRefresh };
+    return { isSaving, saveIssue, retrySave: autoSavePaused ? undefined : saveLatest, beforeChatSend, beforeExport, acceptChatRefresh };
 };

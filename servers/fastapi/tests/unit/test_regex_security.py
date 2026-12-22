@@ -15,7 +15,9 @@ def _run_bounded(code: str) -> None:
         [sys.executable, "-B", "-c", textwrap.dedent(code)],
         capture_output=True,
         text=True,
-        timeout=10,
+        # Cold -B imports of services.chat.tools on Windows can approach 10s
+        # before the regex probe itself runs (<1ms); 30s still bounds ReDoS.
+        timeout=30 if sys.platform == "win32" else 10,
     )
     assert result.returncode == 0, result.stderr
 

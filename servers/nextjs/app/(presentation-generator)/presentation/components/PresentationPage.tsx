@@ -272,7 +272,7 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
   // Pause while the chat assistant is mutating the deck: the assistant edits
   // slide.ui directly in the database, so a debounced autosave firing with the
   // pre-edit Redux state would overwrite (revert) the assistant's change.
-  const { isSaving, saveIssue, retrySave, beforeChatSend, acceptChatRefresh } = useAutoSave({
+  const { isSaving, saveIssue, retrySave, beforeChatSend, beforeExport, acceptChatRefresh } = useAutoSave({
     debounceMs: 2000,
     chatPaused: isChatSending || isChatMutating,
   });
@@ -879,6 +879,7 @@ const PresentationPage: React.FC<PresentationPageProps> = ({
           isPresentationSaving={isSaving}
           currentSlide={selectedSlide}
           generationMode={isSmartPresentation ? "smart" : "standard"}
+          onBeforeExport={beforeExport}
         />
         <div className="flex flex-1 min-h-0 gap-3 overflow-hidden xl:gap-5 2xl:gap-6">
           <div className="sticky top-0 hidden h-full w-[165px] shrink-0 self-start md:block">

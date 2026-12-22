@@ -126,6 +126,7 @@ export async function runBundledPresentationExport(params: {
   title: string | undefined;
   format: BundledPresentationExportFormat;
   cookieHeader?: string;
+  signal?: AbortSignal;
 }): Promise<BundledPresentationExportResult> {
   return runBundledPresentationExportLocked(params);
 }
@@ -135,8 +136,10 @@ async function runBundledPresentationExportLocked(params: {
   title: string | undefined;
   format: BundledPresentationExportFormat;
   cookieHeader?: string;
+  signal?: AbortSignal;
 }): Promise<BundledPresentationExportResult> {
-  const { presentationId, title, format, cookieHeader } = params;
+  const { presentationId, title, format, cookieHeader, signal } = params;
+  signal?.throwIfAborted();
   const state = requireBackendState(new Headers({ cookie: cookieHeader || "" }));
   if (!state.exportExecutable) throw new Error('Presenton export browser is unavailable. Run pnpm setup:export.');
   await fs.access(state.exportExecutable);
@@ -189,12 +192,27 @@ async function runBundledPresentationExportLocked(params: {
       const onStderrData = (d: Buffer) => stderr.append(d);
       const onStdoutData = (d: Buffer) => stdout.append(d);
       let settled = false;
+      const onAbort = () => {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          // Process may have already exited.
+        }
+        const abortError =
+          signal?.reason instanceof Error
+            ? signal.reason
+            : Object.assign(new Error("The export request was aborted."), {
+                name: "AbortError",
+              });
+        finish(() => reject(abortError));
+      };
       const scopeTimer = setInterval(() => {
         try { if (readBackendState().key === state.key) return; } catch { /* Host unavailable */ }
         child.kill('SIGTERM');
       }, 500);
       const cleanup = () => {
         clearInterval(scopeTimer);
+        signal?.removeEventListener("abort", onAbort);
         child.stderr?.removeListener("data", onStderrData);
         child.stdout?.removeListener("data", onStdoutData);
         child.removeListener("error", onError);
@@ -234,8 +252,14 @@ async function runBundledPresentationExportLocked(params: {
       child.stdout?.on("data", onStdoutData);
       child.once("error", onError);
       child.once("close", onClose);
+      if (signal?.aborted) {
+        onAbort();
+      } else {
+        signal?.addEventListener("abort", onAbort, { once: true });
+      }
     });
 
+    signal?.throwIfAborted();
     const responseRaw = await fs.readFile(responsePath, "utf8");
     requireBackendState(new Headers({ cookie: cookieHeader || "" }));
     const responseData = JSON.parse(responseRaw) as { path?: string; url?: string };

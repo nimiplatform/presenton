@@ -136,6 +136,7 @@ void app.whenReady().then(async () => {
       },
     },
     onSessionReady: (services) => {
+      sessionGeneration += 1;
       const generation = sessionGeneration;
       tunnelError = '';
       void (async () => {
@@ -186,6 +187,7 @@ void app.whenReady().then(async () => {
     },
     onSessionInvalidated: () => {
       sessionGeneration += 1;
+      tunnelError = '';
       void stopTunnel();
       backend.stop();
       reconnecting = true;
