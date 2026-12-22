@@ -68,8 +68,8 @@
     "tailwindcss-animate": "^1.0.7",
     "uuid": "^11.1.0",
     "zod": "^4.0.5",
-    "@nimiplatform/app-shell": "^0.27.0",
-    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/app-shell": "^0.28.0",
+    "@nimiplatform/sdk": "^0.27.1",
     "@radix-ui/react-collapsible": "^1.1.11"
   },
   "devDependencies": {

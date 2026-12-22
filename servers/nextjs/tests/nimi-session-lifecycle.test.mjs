@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   INITIAL_NIMI_SESSION_LIFECYCLE_STATE,
   reduceNimiSessionLifecycle,
-  resolveStableViewKey,
 } from "../lib/nimi-session-lifecycle.ts";
 
 function makeScope(viewKey) {
@@ -29,40 +28,28 @@ function makeSignedInIdentity(viewKey = "identity-1") {
   };
 }
 
-test("resolveStableViewKey prioritizes ev.detail.viewKey -> snapshot.webView.viewKey -> scope.viewKey without cross-namespace comparison", () => {
-  const { scope } = makeScope("connection-1");
-  const webSnapshot = {
-    identity: makeSignedInIdentity("identity-1"),
-    runtime: { status: "connected", scope },
-    busy: "none",
-    issue: null,
-    pendingRevocation: false,
-    webView: { viewKey: "web-1-1", scope },
-  };
-  const desktopSnapshot = {
-    ...webSnapshot,
-    webView: null,
-  };
-
-  // Web: scope-change + same-tick state-change stay identically "web-1-1".
-  assert.equal(resolveStableViewKey("web-1-1", webSnapshot, scope), "web-1-1");
-  assert.equal(resolveStableViewKey(undefined, webSnapshot, scope), "web-1-1");
-
-  // Desktop (webView === null): scope-change + same-tick state-change stay identically "connection-1".
-  assert.equal(resolveStableViewKey("connection-1", desktopSnapshot, scope), "connection-1");
-  assert.equal(resolveStableViewKey(undefined, desktopSnapshot, scope), "connection-1");
-
-  // Transient disconnect with retained webView and null scope resolves "web-1-1".
-  const retainedSnapshot = {
-    ...webSnapshot,
-    runtime: { status: "recovering" },
-    webView: { viewKey: "web-1-1", scope: null },
-  };
-  assert.equal(resolveStableViewKey("web-1-1", retainedSnapshot, null), "web-1-1");
-  assert.equal(resolveStableViewKey(undefined, retainedSnapshot, null), "web-1-1");
-
-  // Disconnected without webView or scope resolves null.
-  assert.equal(resolveStableViewKey(null, { ...desktopSnapshot, runtime: { status: "disconnected" } }, null), null);
+test("initial admission requires a live view and keeps identity, connection and view keys separate", () => {
+  const { scope } = makeScope("connection-a");
+  const identity = makeSignedInIdentity();
+  const initial = { identity, runtime: { status: "connecting" }, revoked: false, view: null };
+  const start = reduceNimiSessionLifecycle(INITIAL_NIMI_SESSION_LIFECYCLE_STATE, {
+    type: "init", snapshot: initial, shellScope: null,
+  }, "web");
+  assert.equal(start.state.revokedLatched, false);
+  assert.equal(start.state.ready, false);
+  const live = reduceNimiSessionLifecycle(start.state, {
+    type: "state-change",
+    snapshot: { ...initial, runtime: { status: "connected", scope }, view: { viewKey: "web-a", scope } },
+    shellScope: scope,
+  }, "web");
+  assert.equal(live.state.viewKey, "web-a");
+  assert.equal(live.state.ready, true);
+  const other = reduceNimiSessionLifecycle(live.state, {
+    type: "state-change", snapshot: { ...initial, identity: makeSignedInIdentity("identity-b"), runtime: { status: "disconnected" } },
+    shellScope: null,
+  }, "mobile");
+  assert.equal(other.state.viewKey, null);
+  assert.equal(other.clearPrivateState, true);
 });
 
 test("Desktop (webView === null) stays consistent across nimi:scope-change and same-tick nimi:state-change", () => {
@@ -73,6 +60,8 @@ test("Desktop (webView === null) stays consistent across nimi:scope-change and s
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: { viewKey: scope.viewKey, scope: scope },
     webView: null,
   };
 
@@ -109,6 +98,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: { viewKey: "web-1-1", scope: s1.scope },
     webView: { viewKey: "web-1-1", scope: s1.scope },
   };
 
@@ -134,6 +125,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: { viewKey: "web-1-1", scope: null },
     webView: { viewKey: "web-1-1", scope: null },
   };
   cur = reduceNimiSessionLifecycle(
@@ -157,6 +150,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: null,
     webView: null,
   };
   cur = reduceNimiSessionLifecycle(
@@ -179,6 +174,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: null,
     webView: null,
   };
   cur = reduceNimiSessionLifecycle(
@@ -197,6 +194,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
     busy: "none",
     issue: { area: "runtime", message: "Paused", reasonCode: "RUNTIME_CLIENT_SOURCE_PAUSED" },
     pendingRevocation: false,
+    revoked: true,
+    view: null,
     webView: null,
   };
   cur = reduceNimiSessionLifecycle(
@@ -212,7 +211,7 @@ test("Web retains workspace across transient-disconnect and handles state-change
     cur.state,
     {
       type: "state-change",
-      snapshot: { ...explicitSignOutSnap, pendingRevocation: true },
+      snapshot: { ...explicitSignOutSnap, pendingRevocation: true, revoked: true },
       shellScope: null,
     },
     "web",
@@ -220,14 +219,14 @@ test("Web retains workspace across transient-disconnect and handles state-change
   assert.equal(cur.state.revokedLatched, true);
   assert.equal(cur.clearPrivateState, true);
 
-  // Revocation reason code still present MUST ALSO be checked BEFORE explicit signed-out!
+  // Revocation remains active even after the issue is cleared.
   cur = reduceNimiSessionLifecycle(
     cur.state,
     {
       type: "state-change",
       snapshot: {
         ...explicitSignOutSnap,
-        issue: { area: "runtime", message: "Paused", reasonCode: "RUNTIME_CLIENT_SOURCE_PAUSED" },
+        revoked: true,
       },
       shellScope: null,
     },
@@ -257,6 +256,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
         busy: "none",
         issue: null,
         pendingRevocation: false,
+        revoked: true,
+        view: null,
         webView: null,
       },
       shellScope: null,
@@ -274,6 +275,8 @@ test("Web retains workspace across transient-disconnect and handles state-change
         busy: "none",
         issue: null,
         pendingRevocation: false,
+        revoked: true,
+        view: null,
         webView: null,
       },
       shellScope: null,
@@ -293,6 +296,8 @@ test("Mobile preserves session-changed background suspend while immediately reti
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: { viewKey: s1.scope.viewKey, scope: s1.scope },
     webView: null,
   };
 
@@ -325,6 +330,8 @@ test("Mobile preserves session-changed background suspend while immediately reti
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: null,
     webView: null,
   };
   cur = reduceNimiSessionLifecycle(
@@ -371,6 +378,8 @@ test("Mobile preserves session-changed background suspend while immediately reti
     busy: "none",
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: { viewKey: s2.scope.viewKey, scope: s2.scope },
     webView: null,
   };
   cur = reduceNimiSessionLifecycle(
@@ -395,6 +404,8 @@ test("Mobile preserves session-changed background suspend while immediately reti
     busy: "none",
     issue: { area: "runtime", message: "PC offline", reasonCode: "DIRECT_CONNECTION_UNAVAILABLE" },
     pendingRevocation: false,
+    revoked: false,
+    view: null,
     webView: null,
   };
   const retiredOnIssue = reduceNimiSessionLifecycle(
@@ -417,6 +428,8 @@ test("Mobile preserves session-changed background suspend while immediately reti
         busy: "none",
         issue: null,
         pendingRevocation: false,
+        revoked: false,
+        view: null,
         webView: null,
       },
       shellScope: null,
@@ -438,6 +451,8 @@ test("Mobile preserves session-changed background suspend while immediately reti
         busy: "none",
         issue: null,
         pendingRevocation: false,
+        revoked: false,
+        view: null,
         webView: null,
       },
       shellScope: null,

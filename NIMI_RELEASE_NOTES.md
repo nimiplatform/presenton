@@ -1,3 +1,7 @@
+# Presenton 0.9.13 for Nimi
+
+- The slide workspace now follows the active account when the PC connection changes.
+
 # Presenton 0.9.12 for Nimi
 
 - Choose a model in Nimi Center from the presentation editor.
