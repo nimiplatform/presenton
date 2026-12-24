@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [presenton/presenton](https://github.com/presenton/presenton)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/presenton/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # Presenton on Nimi
 
 Presenton keeps its Next.js slide editor, Python presentation workflows, templates,
