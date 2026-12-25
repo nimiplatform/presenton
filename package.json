@@ -57,7 +57,7 @@
   "devDependencies": {
     "@capacitor/cli": "8.6.0",
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.18.1",
+    "@nimiplatform/app-tools": "^0.18.4",
     "@nimiplatform/nimi-coding": "^0.7.1",
     "@puppeteer/browsers": "^3.0.3",
     "@types/node": "^24.19.2",
